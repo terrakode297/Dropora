@@ -1,0 +1,103 @@
+{
+  "name": "Dewa Petir",
+  "label": {
+    "id": [
+      "Dewa Petir",
+      "Baja, badai, dan kilat"
+    ],
+    "en": [
+      "Dewa Petir",
+      "Steel, storm and lightning"
+    ]
+  },
+  "group": "hero",
+  "order": 24,
+  "dark": {
+    "page": "#0E141B",
+    "surface": "#19222C",
+    "surfaceAlt": "#24303D",
+    "hover": "#37424E",
+    "border": "#435568",
+    "accent": "#7CC8FF",
+    "text": "#F2F7FB",
+    "textSecondary": "#AFC0CF",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#334D63",
+    "accentFaint": "#253645",
+    "glass": {
+      "panel": "#242D37",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#2B5C8A",
+          0.06,
+          0.04,
+          0.62,
+          0.44000000000000006
+        ],
+        [
+          "#8AA9C4",
+          0.96,
+          0.1,
+          0.56,
+          0.36800000000000005
+        ],
+        [
+          "#C23B3B",
+          0.74,
+          1.02,
+          0.6,
+          0.336
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#ECF1F5",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#E1E9F0",
+    "hover": "#CED6DE",
+    "border": "#B8C6D3",
+    "accent": "#1D5F95",
+    "text": "#101A24",
+    "textSecondary": "#46596A",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#DDE7EF",
+    "accentFaint": "#F1F5F9",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#AFD3F0",
+          0.06,
+          0.04,
+          0.62,
+          0.6050000000000001
+        ],
+        [
+          "#D5DEE8",
+          0.96,
+          0.1,
+          0.56,
+          0.5060000000000001
+        ],
+        [
+          "#F2BDBD",
+          0.74,
+          1.02,
+          0.6,
+          0.462
+        ]
+      ]
+    }
+  },
+  "motion": {
+    "effect": "bolts",
+    "transition": "glitch"
+  }
+}

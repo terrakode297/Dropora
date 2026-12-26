@@ -1,0 +1,103 @@
+{
+  "name": "Ninja Senja",
+  "label": {
+    "id": [
+      "Ninja Senja",
+      "Jingga api dan daun terbang"
+    ],
+    "en": [
+      "Ninja Senja",
+      "Flame orange, flying leaves"
+    ]
+  },
+  "group": "anime",
+  "order": 40,
+  "motion": {
+    "effect": "leaves",
+    "transition": "slide"
+  },
+  "dark": {
+    "page": "#12141F",
+    "surface": "#1D2132",
+    "surfaceAlt": "#282D43",
+    "hover": "#3B3F52",
+    "border": "#495173",
+    "accent": "#FF9A3C",
+    "text": "#FFF7EF",
+    "textSecondary": "#BFC3D8",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#584035",
+    "accentFaint": "#383033",
+    "glass": {
+      "panel": "#282C3C",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#C2500F",
+          0.06,
+          0.04,
+          0.62,
+          0.4675
+        ],
+        [
+          "#27408B",
+          0.96,
+          0.1,
+          0.56,
+          0.391
+        ],
+        [
+          "#E07A1F",
+          0.74,
+          1.02,
+          0.6,
+          0.357
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#FFF4E9",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#FBE8D7",
+    "hover": "#E8D5C5",
+    "border": "#EBCBAC",
+    "accent": "#A34400",
+    "text": "#26190F",
+    "textSecondary": "#67503E",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#F1E3D9",
+    "accentFaint": "#F9F4F0",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#FFCB9A",
+          0.06,
+          0.04,
+          0.62,
+          0.6050000000000001
+        ],
+        [
+          "#BFD0F5",
+          0.96,
+          0.1,
+          0.56,
+          0.5060000000000001
+        ],
+        [
+          "#FFE2B8",
+          0.74,
+          1.02,
+          0.6,
+          0.462
+        ]
+      ]
+    }
+  }
+}

@@ -1,9 +1,9 @@
 @echo off
 setlocal
-title Build Filee Classic - Windows 7 SP1 64-bit (.exe)
+title Build Dropora - Windows 7 SP1 64-bit (.exe)
 echo ============================================================================
-echo  Memulai Build Filee Classic (Python 3.8.10 64-bit + PyQt5 5.15.9)
-echo  Mode: Filee Classic UI + Full iLovePDF + Lossless + Win7 SP1 Safe
+echo  Memulai Build Dropora (Python 3.8.10 64-bit + PyQt5 5.15.9)
+echo  Mode: Dropora UI + Full iLovePDF + Lossless + Win7 SP1 Safe
 echo ============================================================================
 
 if not exist ".venv_win7\Scripts\python.exe" (
@@ -38,11 +38,11 @@ if errorlevel 1 exit /b 1
 
 echo.
 echo [2/3] Membersihkan folder build sebelumnya...
-if exist build rmdir /s /q build
-if exist dist rmdir /s /q dist
+if exist "build\Filee_Win7" rmdir /s /q "build\Filee_Win7"
+if exist "dist\Dropora" rmdir /s /q "dist\Dropora"
 
 echo.
-echo [3/3] Mengompilasi menjadi folder aplikasi Filee_Win7 (--onedir)...
+echo [3/3] Mengompilasi menjadi folder aplikasi Dropora (--onedir)...
 "%PYTHON%" -m PyInstaller --noconfirm --clean Filee_Win7.spec
 
 if errorlevel 1 (
@@ -54,7 +54,7 @@ if errorlevel 1 (
 echo.
 echo ============================================================================
 echo  BUILD BERHASIL!
-echo  Folder aplikasi (--onedir) siap pakai ada di: dist\Filee_Win7\Filee_Win7.exe
-echo  Untuk mode portabel, buat file kosong 'portable.flag' di sebelah Filee_Win7.exe.
+echo  Folder aplikasi (--onedir) siap pakai ada di: dist\Dropora\Dropora.exe
+echo  Untuk mode portabel, buat file kosong 'portable.flag' di sebelah Dropora.exe.
 echo ============================================================================
 pause

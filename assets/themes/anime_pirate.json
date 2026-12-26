@@ -1,0 +1,103 @@
+{
+  "name": "Bajak Laut",
+  "label": {
+    "id": [
+      "Bajak Laut",
+      "Harta emas dan ombak"
+    ],
+    "en": [
+      "Bajak Laut",
+      "Golden treasure and waves"
+    ]
+  },
+  "group": "anime",
+  "order": 43,
+  "motion": {
+    "effect": "waves",
+    "transition": "slide"
+  },
+  "dark": {
+    "page": "#0C1B2C",
+    "surface": "#152A42",
+    "surfaceAlt": "#1F3957",
+    "hover": "#334A64",
+    "border": "#3D6189",
+    "accent": "#FFD166",
+    "text": "#FFF9EC",
+    "textSecondary": "#B5CADF",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#52554B",
+    "accentFaint": "#313E46",
+    "glass": {
+      "panel": "#21354B",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#0F6CB0",
+          0.06,
+          0.04,
+          0.62,
+          0.4675
+        ],
+        [
+          "#C8321F",
+          0.96,
+          0.1,
+          0.56,
+          0.391
+        ],
+        [
+          "#0D8C93",
+          0.74,
+          1.02,
+          0.6,
+          0.357
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#EDF7FD",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#DDEFF9",
+    "hover": "#CADDE7",
+    "border": "#B0D3E8",
+    "accent": "#A32A16",
+    "text": "#0D2233",
+    "textSecondary": "#41607A",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#F1DFDC",
+    "accentFaint": "#F9F2F1",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#A5DAF7",
+          0.06,
+          0.04,
+          0.62,
+          0.6050000000000001
+        ],
+        [
+          "#FFE3A3",
+          0.96,
+          0.1,
+          0.56,
+          0.5060000000000001
+        ],
+        [
+          "#FFC2B5",
+          0.74,
+          1.02,
+          0.6,
+          0.462
+        ]
+      ]
+    }
+  }
+}

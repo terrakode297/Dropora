@@ -21,6 +21,7 @@ import tarfile
 import zipfile
 import tempfile
 import threading
+import concurrent.futures
 import importlib
 import importlib.util
 import subprocess
@@ -94,6 +95,8 @@ except Exception:
     HAS_PIL = False
 
 HAS_HEIF = _spec_exists("pillow_heif")
+ocr = _LazyModuleProxy("filee_core.ocr")
+extra_ops = _LazyModuleProxy("filee_core.extra_ops")
 HAS_PSD = _spec_exists("psd_tools")
 HAS_FITZ = _spec_exists("fitz")
 HAS_PY7ZR = _spec_exists("py7zr")
@@ -107,7 +110,7 @@ Pdf2DocxConverter = _LazyModuleProxy("pdf2docx", "Converter")
 python_docx = _LazyModuleProxy("docx")
 DocxInches = _LazyModuleProxy("docx.shared", "Inches")
 
-from .win7_compat import find_ffmpeg, find_soffice, find_7zip, find_7zip_full, find_rar, find_unrar, find_office_com_engines
+from .win7_compat import get_resource_path, find_exiftool, find_ffmpeg, find_ghostscript, find_pandoc, find_soffice, find_7zip, find_7zip_full, find_rar, find_unrar, find_office_com_engines
 from .output_naming import (
     inspect_multipart_archive,
     sanitize_filename_stem,
@@ -121,7 +124,10 @@ from .archive_ops import (
     redact_secrets_bytes,
     inspect_archive_status,
 )
+from . import image_edits
+from .extra_actions import EXTRA_ACTIONS
 from .logging_utils import get_logger
+from .system_check import read_system
 from .profiles import (
     HEIC_EXTS, PSD_EXTS, SVG_EXTS, PDF_EXTS, ALL_IMAGE_EXTS,
     DOC_EXTS, SHEET_EXTS, PRES_EXTS,
@@ -140,7 +146,14 @@ def get_engine_status(cfg):
         "psd-tools (PSD/PSB)": HAS_PSD,
         "PyQt5.QtSvg (Vektor SVG)": HAS_QTSVG,
         "QtPrintSupport (Vector PDF)": HAS_QTPRINT,
+        "OCR (Teks di Gambar)": HAS_FITZ and all(
+            os.path.isfile(get_resource_path(os.path.join("assets", "tessdata", name + ".traineddata")))
+            for name in ("ind", "eng")),
+        "AI (Hapus Latar)": os.path.isfile(get_resource_path(os.path.join("assets", "ai", "u2netp.onnx"))),
         "FFmpeg (Video/Audio)": bool(find_ffmpeg(cfg)),
+        "Ghostscript (EPS dan PDF/A)": bool(find_ghostscript(cfg)),
+        "Pandoc (LaTeX, EPUB, ODT)": bool(find_pandoc(cfg)),
+        "ExifTool (Metadata)": bool(find_exiftool(cfg)),
         "7-Zip (Arsip .7z)": bool(find_7zip(cfg)) or HAS_PY7ZR,
         "WinRAR (Buat & Ekstrak RAR)": bool(find_rar(cfg)),
         "MS Office / WPS (COM)": has_com,
@@ -198,6 +211,9 @@ _BATCH_FIXED_OUTPUTS = {
     "pdf_to_txt": ("", ".txt"), "pdf_to_md": ("", ".md"), "pdf_to_html": ("", ".html"),
     "pdf_extract_images": ("_images", ""),
     "file_sha256": ("", ".sha256"),
+    **{action: row[:2] for action, row in EXTRA_ACTIONS.items()},
+    "img_ocr_txt": ("", ".txt"), "img_ocr_pdf": ("_ocr", ".pdf"),
+    "pdf_ocr": ("_ocr", ".pdf"), "pdf_ocr_txt": ("_ocr", ".txt"),
     "pdf_to_xlsx": ("", ".xlsx"), "pdf_to_pptx": ("", ".pptx"), "pdf_to_docx": ("", ".docx"),
     "pdf_protect": ("_locked", ".pdf"), "pdf_unlock": ("_unlocked", ".pdf"),
     "pdf_watermark": ("_watermark", ".pdf"), "pdf_page_numbers": ("_numbered", ".pdf"),
@@ -213,16 +229,33 @@ _BATCH_FIXED_OUTPUTS = {
     "data_xml": ("", ".xml"), "data_csv": ("", ".csv"), "data_html": ("", ".html"),
 }
 _BATCH_GROUPED = {
-    "tar_gz_pack": ("", ".tar.gz", "Filee_Archive"), "tar_pack": ("", ".tar", "Filee_Archive"),
-    "pdf_merge": ("_merged", ".pdf", "Filee_Output"), "pdf_merge_order": ("_merged", ".pdf", "Filee_Output"),
-    "img_pdf": ("_combined", ".pdf", "Filee_Output"),
-    "img_merge_pdf_order": ("_combined", ".pdf", "Filee_Output"),
-    "img_merge_vertical": ("_merged", ".png", "Filee_Output"), "img_merge_jpg": ("_merged", ".jpg", "Filee_Output"),
-    "text_merge": ("_merged", ".txt", "Filee_Output"),
-    "media_merge_video": ("_merged", "", "Filee_Output"),
-    "media_merge_audio": ("_merged", "", "Filee_Output"),
+    "tar_gz_pack": ("", ".tar.gz", "Dropora_Archive"), "tar_pack": ("", ".tar", "Dropora_Archive"),
+    "pdf_merge": ("_merged", ".pdf", "Dropora_Output"), "pdf_merge_order": ("_merged", ".pdf", "Dropora_Output"),
+    "img_pdf": ("_combined", ".pdf", "Dropora_Output"),
+    "img_merge_pdf_order": ("_combined", ".pdf", "Dropora_Output"),
+    "img_merge_vertical": ("_merged", ".png", "Dropora_Output"), "img_merge_jpg": ("_merged", ".jpg", "Dropora_Output"),
+    "text_merge": ("_merged", ".txt", "Dropora_Output"),
+    "media_merge_video": ("_merged", "", "Dropora_Output"),
+    "media_merge_audio": ("_merged", "", "Dropora_Output"),
 }
 _BATCH_ARCHIVES = {"zip_pack": ".zip", "sevenz_pack": ".7z", "rar_pack": ".rar"}
+
+
+# Pillow releases the interpreter lock while it decodes, resizes and encodes these.
+_PARALLEL_IMAGE_ACTIONS = {
+    "img_jpg", "img_jpg_comp", "img_compress_smart", "img_compress_custom", "img_png", "img_webp",
+    "img_tiff", "img_bmp", "img_half_size", "img_grayscale", "img_watermark", "strip_metadata",
+}
+
+
+def parallel_image_workers(count, cores=None, ram_gb=None):
+    """Pictures to convert at once; small or low-memory computers keep working one by one."""
+    if count < 2:
+        return 1
+    if ram_gb is None:
+        ram_gb = read_system().ram_gb or 4
+    limit = 1 if ram_gb < 3.5 else (2 if ram_gb < 7 else 4)
+    return max(1, min(count, limit, cores or os.cpu_count() or 1))
 
 
 def _conversion_stem(path, stem_map):
@@ -344,7 +377,7 @@ def batch_preview(files, action, cfg, extra=None):
         if path in missing:
             row(path, status="blocked", detail="File sumber tidak ditemukan")
     if action in _BATCH_GROUPED or (action in _BATCH_ARCHIVES and extra.get("archive_mode") != "separate"):
-        suffix, ext, fallback = _BATCH_GROUPED.get(action, ("", _BATCH_ARCHIVES.get(action), "Filee_Archive"))
+        suffix, ext, fallback = _BATCH_GROUPED.get(action, ("", _BATCH_ARCHIVES.get(action), "Dropora_Archive"))
         stem = str(extra.get("output_stem") or "").strip() or suggest_output_stem(files, suffix, fallback)
         if files:
             if action in ("media_merge_video", "media_merge_audio"):
@@ -359,7 +392,7 @@ def batch_preview(files, action, cfg, extra=None):
         if action in _BATCH_ARCHIVES:
             name = os.path.basename(os.path.normpath(path))
             base = name if os.path.isdir(path) else os.path.splitext(name)[0]
-            stem = sanitize_filename_stem(stem_map.get(os.path.abspath(path), base), fallback="Filee_Archive")
+            stem = sanitize_filename_stem(stem_map.get(os.path.abspath(path), base), fallback="Dropora_Archive")
             plan(path, directory(path), stem, _BATCH_ARCHIVES[action], archive=True)
             continue
         stem, custom = _conversion_stem(path, stem_map)
@@ -956,8 +989,9 @@ class ConversionWorker(QThread):
         super(ConversionWorker, self).__init__()
         self.files = list(files)
         self.action_id = action_id
-        self.cfg = dict(cfg)
         self.extra = dict(extra_params or {})
+        # A preset overrides quality/output settings for this job only.
+        self.cfg = dict(cfg, **(self.extra.get("cfg_override") or {}))
         self._cancel_event = threading.Event()
         self._proc_lock = threading.Lock()
         self._active_proc = None
@@ -1268,6 +1302,48 @@ class ConversionWorker(QThread):
             save_kwargs["icc_profile"] = img.info["icc_profile"]
         img.save(out_path, "PNG", **save_kwargs)
 
+    def _save_image_as(self, img, out_path, ext):
+        """Write the encoding that the file extension promises."""
+        if ext in (".jpg", ".jpeg"):
+            self._save_jpg_hq(img, out_path)
+        elif ext == ".webp":
+            if img.mode not in ("RGB", "RGBA"):
+                icc = img.info.get("icc_profile")
+                img = img.convert("RGBA" if self._alpha_channel(img) is not None else "RGB")
+                if icc:
+                    img.info["icc_profile"] = icc
+            img.save(out_path, "WEBP", quality=int(self.cfg.get("webp_quality", 95)),
+                     lossless=bool(self.cfg.get("webp_lossless", False)), method=4,
+                     icc_profile=img.info.get("icc_profile") or b"")
+        elif ext in (".tif", ".tiff"):
+            img.save(out_path, "TIFF", compression="tiff_deflate")
+        elif ext == ".bmp":
+            self._flatten_to_rgb(img).save(out_path, "BMP")
+        else:
+            self._save_png_lossless(img, out_path)
+
+    @staticmethod
+    def _alpha_channel(img):
+        if img.mode in ("RGBA", "LA", "PA"):
+            return img.getchannel("A")
+        if img.mode == "P" and "transparency" in img.info:
+            return img.convert("RGBA").getchannel("A")
+        return None
+
+    @staticmethod
+    def _limit_side(img, max_side):
+        scale = max_side / float(max(img.size))
+        size = (max(1, int(round(img.width * scale))), max(1, int(round(img.height * scale))))
+        info = dict(img.info)
+        if img.mode == "P":
+            img = img.convert("RGBA" if "transparency" in info else "RGB")
+            info.pop("transparency", None)
+        elif img.mode == "1":
+            img = img.convert("L")
+        small = img.resize(size, Image.LANCZOS)
+        small.info.update(info)
+        return small
+
     def _fast_upscale_image(self, im, scale):
         """
         High-speed, crisp HD Upscale (2x/4x) optimized for low-spec CPUs without GPU.
@@ -1394,18 +1470,8 @@ class ConversionWorker(QThread):
                         page_w = w * 72.0 / dpi_x
                         page_h = h * 72.0 / dpi_x
                         page = doc.new_page(width=page_w, height=page_h)
-                        # Check if EXIF orientation needed transpose
-                        exif_ori = 1
-                        try:
-                            exif_ori = im.getexif().get(274, 1)
-                        except Exception:
-                            pass
-                        if exif_ori == 1:
-                            page.insert_image(fitz.Rect(0, 0, page_w, page_h), filename=item)
-                        else:
-                            buf = io.BytesIO()
-                            self._save_jpg_hq(im, buf, quality=98, strip_meta=True)
-                            page.insert_image(fitz.Rect(0, 0, page_w, page_h), stream=buf.getvalue())
+                        # Reads the stored orientation: `im` is already turned upright.
+                        page.insert_image(page.rect, stream=self._pdf_image_bytes(item, im))
                         continue
                     elif ext in SVG_EXTS:
                         im = self._qimage_to_pil(self._render_svg_qimage(item, scale=4.0))
@@ -1876,7 +1942,7 @@ class ConversionWorker(QThread):
         folder_structure = str(opts.get("folder_structure", "keep") or "keep")
         verify_after = bool(opts.get("verify_after", True))
         ext = ".zip" if fmt == "zip" else (".7z" if fmt == "7z" else ".rar")
-        safe_stem = sanitize_filename_stem(stem, fallback="Filee_Archive")
+        safe_stem = sanitize_filename_stem(stem, fallback="Dropora_Archive")
         secrets = [password] if password else []
 
         os.makedirs(out_dir, exist_ok=True)
@@ -2138,15 +2204,397 @@ class ConversionWorker(QThread):
             "encrypted": bool(opts.get("password")),
         }
 
+    def _image_edit(self):
+        """Function that applies the preset's edits and size limit to one picture or frame, or None."""
+        edits = self.extra.get("edits")
+        max_side = int(self.extra.get("max_side", 0) or 0)
+        if not image_edits.is_active(edits) and not max_side:
+            return None
+
+        def edit(image):
+            image = image_edits.apply(image, edits)
+            return self._limit_side(image, max_side) if max_side and max(image.size) > max_side else image
+        return edit
+
+    def _convert_image(self, aid, src, stem, has_custom_stem, out_dir, output_path, overwrite,
+                       created_files, comp_reports):
+        """Convert one picture. Safe to run for several pictures at the same time."""
+        ext_in = os.path.splitext(src)[1].lower()
+        if aid == "strip_metadata" and ext_in == ".pdf":
+            if not HAS_FITZ:
+                raise RuntimeError("PyMuPDF tidak tersedia.")
+            doc = fitz.open(src)
+            doc.set_metadata({})
+            # The XMP packet repeats author/title/tool names separately
+            # from the Info dictionary, so both must be removed.
+            doc.del_xml_metadata()
+            out_p = output_path(out_dir, stem + "_clean", ".pdf", overwrite)
+            doc.save(out_p, garbage=3, deflate=True)
+            doc.close()
+            created_files.append(out_p)
+            return
+
+        im = self._open_image_any(src)
+        edit = self._image_edit()
+        if edit is not None and not (self._is_animated_image(im) and aid in ("img_png", "img_webp", "img_gif")):
+            im = edit(im)
+        if aid == "img_jpg":
+            out_p = output_path(out_dir, stem, ".jpg", overwrite)
+            self._save_jpg_hq(im, out_p)
+        elif aid == "img_jpg_comp":
+            out_p = output_path(out_dir, stem if has_custom_stem else (stem + "_70"), ".jpg", overwrite)
+            self._save_jpg_hq(im, out_p, quality=int(self.cfg.get("jpeg_compress_quality", 70)))
+        elif aid == "img_compress_smart":
+            smart_stem = stem if has_custom_stem else (stem + "_compressed")
+            if self._is_animated_image(im):
+                out_ext = image_compression_extension(src, smart=True, image=im)
+                out_p = output_path(out_dir, smart_stem, out_ext, overwrite)
+                encoder = self._animation_encoder(im, out_ext)
+                data = encoder(im.size, 75) if encoder is not None else None
+                im.close()
+                self._write_image_compression(src, out_p, out_ext, data)
+            elif ext_in == ".png":
+                out_p = output_path(out_dir, smart_stem, ".png", overwrite)
+                q_im = im.convert("RGBA").quantize(colors=256, method=Image.FASTOCTREE)
+                q_im.save(out_p, "PNG", optimize=True)
+            elif ext_in == ".webp":
+                out_p = output_path(out_dir, smart_stem, ".webp", overwrite)
+                im.save(out_p, "WEBP", quality=75, method=6)
+            else:
+                out_p = output_path(out_dir, smart_stem, ".jpg", overwrite)
+                self._save_jpg_hq(im, out_p, quality=75, strip_meta=True)
+        elif aid == "img_compress_custom":
+            target_bytes = int(self.extra.get("target_bytes", 300 * 1024))
+            priority = str(self.extra.get("priority", "") or "")
+            if not priority:
+                priority = "quality" if bool(self.extra.get("anti_pecah", True)) else "size"
+            anti_pecah = (priority == "quality")
+            aggressive_pass = (priority == "size_harder")
+            default_min_q = 80 if anti_pecah else (35 if aggressive_pass else 55)
+            min_q = int(self.extra.get("min_quality", default_min_q))
+            orig_bytes = os.path.getsize(src)
+            out_ext = image_compression_extension(src, image=im)
+            out_stem_use = stem if has_custom_stem else (stem + "_custom")
+            out_p = output_path(out_dir, out_stem_use, out_ext, overwrite)
+
+            def encode_static(size, quality):
+                buf = io.BytesIO()
+                pil_obj = im if size == im.size else im.resize(size, Image.LANCZOS)
+                if out_ext == ".png":
+                    if not anti_pecah:
+                        pil_obj = pil_obj.convert("RGBA").quantize(colors=256, method=Image.FASTOCTREE)
+                    pil_obj.save(buf, "PNG", optimize=True)
+                elif out_ext == ".gif":
+                    pil_obj.save(buf, "GIF", optimize=True)
+                elif out_ext == ".webp":
+                    pil_obj.save(buf, "WEBP", quality=quality, method=6)
+                else:
+                    kw = {"quality": quality, "optimize": True}
+                    if quality >= 85:
+                        kw["subsampling"] = 0
+                    self._flatten_to_rgb(pil_obj).save(buf, "JPEG", **kw)
+                return buf.getvalue()
+
+            encoder = (self._animation_encoder(im, out_ext)
+                       if self._is_animated_image(im) else encode_static)
+            best_bytes = None
+            if encoder is not None:
+                # Both modes can reach the requested size. Quality priority
+                # first tries the full resolution down to min_quality; only
+                # then does it resize as little as possible. Size priority is
+                # more aggressive about quality, but also searches fully.
+                floor = 1
+                best_bytes = self._search_image_size(
+                    im.size, encoder, target_bytes, min_q,
+                    out_ext in (".jpg", ".jpeg", ".webp"), floor)
+            im.close()
+            self._write_image_compression(src, out_p, out_ext, best_bytes)
+            actual_bytes = os.path.getsize(out_p)
+            comp_reports.append({
+                "src": src,
+                "out": out_p,
+                "orig_bytes": orig_bytes,
+                "target_bytes": target_bytes,
+                "actual_bytes": actual_bytes,
+                "target_met": actual_bytes <= target_bytes,
+                "rasterized": False,
+                "priority": priority,
+                "is_pdf": False,
+            })
+        elif aid == "img_png":
+            out_p = output_path(out_dir, stem, ".png", overwrite)
+            if self._is_animated_image(im):
+                self._save_animated_image(im, out_p, "PNG", transform_fn=edit)
+            else:
+                self._save_png_lossless(im, out_p)
+        elif aid == "img_webp":
+            out_p = output_path(out_dir, stem, ".webp", overwrite)
+            if self._is_animated_image(im):
+                self._save_animated_image(im, out_p, "WEBP", transform_fn=edit)
+            else:
+                im.save(
+                    out_p, "WEBP",
+                    quality=int(self.cfg.get("webp_quality", 95)),
+                    lossless=bool(self.cfg.get("webp_lossless", False)),
+                    method=4,
+                )
+        elif aid == "img_gif":
+            out_p = output_path(out_dir, stem, ".gif", overwrite)
+            if self._is_animated_image(im):
+                self._save_animated_image(im, out_p, "GIF", transform_fn=edit)
+            else:
+                im.convert("RGBA").save(out_p, "GIF")
+        elif aid == "img_trace_svg":
+            out_p = output_path(out_dir, stem, ".svg", overwrite)
+            q_im = im.convert("RGBA")
+            if max(q_im.width, q_im.height) > 256:
+                q_im.thumbnail((256, 256), Image.LANCZOS)
+            px = q_im.load()
+            w_px, h_px = q_im.size
+            svg_rects = []
+            for y_i in range(h_px):
+                x_i = 0
+                while x_i < w_px:
+                    r_c, g_c, b_c, a_c = px[x_i, y_i]
+                    if a_c < 16:
+                        x_i += 1
+                        continue
+                    run_len = 1
+                    while x_i + run_len < w_px and px[x_i + run_len, y_i] == (r_c, g_c, b_c, a_c):
+                        run_len += 1
+                    op_attr = ' fill-opacity="{0:.2f}"'.format(a_c / 255.0) if a_c < 255 else ""
+                    svg_rects.append(
+                        '<rect x="{0}" y="{1}" width="{2}" height="1" fill="#{3:02X}{4:02X}{5:02X}"{6}/>'.format(
+                            x_i, y_i, run_len, r_c, g_c, b_c, op_attr
+                        )
+                    )
+                    x_i += run_len
+            svg_doc = (
+                '<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {0} {1}" width="{0}" height="{1}" shape-rendering="crispEdges">\n'
+                '{2}\n</svg>\n'
+            ).format(w_px, h_px, "\n".join(svg_rects))
+            with open(out_p, "w", encoding="utf-8") as sf:
+                sf.write(svg_doc)
+
+        elif aid == "img_tiff":
+            out_p = output_path(out_dir, stem, ".tiff", overwrite)
+            im.save(out_p, "TIFF", compression="tiff_deflate")
+        elif aid == "img_bmp":
+            out_p = output_path(out_dir, stem, ".bmp", overwrite)
+            self._flatten_to_rgb(im).save(out_p, "BMP")
+        elif aid == "img_ico":
+            out_p = output_path(out_dir, stem, ".ico", overwrite)
+            ico_sizes = [(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
+            im.convert("RGBA").save(out_p, format="ICO", sizes=ico_sizes)
+        elif aid == "img_icns":
+            out_p = output_path(out_dir, stem, ".icns", overwrite)
+            im.convert("RGBA").save(out_p, format="ICNS")
+        elif aid in ("img_upscale_2x", "img_upscale_4x"):
+            scale = 4 if aid == "img_upscale_4x" else 2
+            self.progress_changed.emit(25, "Upscaling {0}x HD...".format(scale))
+            up = self._fast_upscale_image(im, scale)
+            self.progress_changed.emit(75, "Menyimpan hasil HD...")
+            out_ext = ext_in if ext_in in (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff") else ".png"
+            out_p = output_path(out_dir, "{0}_{1}x".format(stem, scale), out_ext, overwrite)
+            if out_ext in (".jpg", ".jpeg"):
+                self._save_jpg_hq(up, out_p)
+            elif out_ext == ".webp":
+                up.save(out_p, "WEBP", quality=int(self.cfg.get("webp_quality", 95)), method=4)
+            elif out_ext in (".tif", ".tiff"):
+                up.save(out_p, "TIFF", compression="tiff_deflate")
+            elif out_ext == ".bmp":
+                self._flatten_to_rgb(up).save(out_p, "BMP")
+            else:
+                self._save_png_lossless(up, out_p)
+            up.close()
+            del up
+        elif aid == "img_watermark":
+            from PIL import ImageDraw, ImageFont
+            wm_text = str(self.extra.get("text", "RAHASIA") or "RAHASIA")
+            wm_pos = str(self.extra.get("position", "center_diag"))
+            wm_hex = str(self.extra.get("color", "#808080")).lstrip("#")
+            wm_op = max(0.05, min(1.0, float(self.extra.get("opacity", 0.30))))
+            wm_size = max(12, int(self.extra.get("font_size", 42)))
+            try:
+                r_c = int(wm_hex[0:2], 16)
+                g_c = int(wm_hex[2:4], 16)
+                b_c = int(wm_hex[4:6], 16)
+            except Exception:
+                r_c, g_c, b_c = 128, 128, 128
+            alpha_c = int(round(255 * wm_op))
+
+            base_rgba = im.convert("RGBA")
+            bw, bh = base_rgba.size
+            scaled_fs = max(14, int(round(wm_size * max(bw, bh) / 1000.0)))
+            font_obj = None
+            for fpath in (
+                r"C:\Windows\Fonts\segoeuib.ttf",
+                r"C:\Windows\Fonts\segoeui.ttf",
+                r"C:\Windows\Fonts\arialbd.ttf",
+                r"C:\Windows\Fonts\arial.ttf",
+            ):
+                if os.path.exists(fpath):
+                    try:
+                        font_obj = ImageFont.truetype(fpath, scaled_fs)
+                        break
+                    except Exception:
+                        pass
+            if font_obj is None:
+                font_obj = ImageFont.load_default()
+
+            overlay = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
+            tmp_d = ImageDraw.Draw(overlay)
+            bbox = tmp_d.textbbox((0, 0), wm_text, font=font_obj)
+            tw, th = max(1, bbox[2] - bbox[0]), max(1, bbox[3] - bbox[1])
+
+            def _make_stamp(rot_deg=0):
+                st = Image.new("RGBA", (tw + 24, th + 24), (0, 0, 0, 0))
+                sd = ImageDraw.Draw(st)
+                sd.text((12 - bbox[0], 12 - bbox[1]), wm_text, font=font_obj, fill=(r_c, g_c, b_c, alpha_c))
+                if rot_deg:
+                    st = st.rotate(rot_deg, expand=True, resample=Image.BICUBIC)
+                return st
+
+            if wm_pos == "center_diag":
+                st = _make_stamp(35)
+                overlay.alpha_composite(st, ((bw - st.width) // 2, (bh - st.height) // 2))
+            elif wm_pos == "tiled":
+                st = _make_stamp(35)
+                step_x = max(st.width + 60, bw // 3)
+                step_y = max(st.height + 60, bh // 3)
+                for yy in range(-st.height // 2, bh + st.height, step_y):
+                    for xx in range(-st.width // 2, bw + st.width, step_x):
+                        overlay.alpha_composite(st, (xx, yy))
+            else:
+                st = _make_stamp(0)
+                pad = max(16, min(bw, bh) // 30)
+                if wm_pos == "bottom_right":
+                    px_o, py_o = bw - st.width - pad, bh - st.height - pad
+                elif wm_pos == "bottom_left":
+                    px_o, py_o = pad, bh - st.height - pad
+                elif wm_pos == "top_center":
+                    px_o, py_o = (bw - st.width) // 2, pad
+                else:
+                    px_o, py_o = (bw - st.width) // 2, (bh - st.height) // 2
+                overlay.alpha_composite(st, (px_o, py_o))
+
+            merged = Image.alpha_composite(base_rgba, overlay)
+            out_ext = ext_in if ext_in in (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff") else ".png"
+            out_p = output_path(out_dir, stem + "_watermark", out_ext, overwrite)
+            if out_ext in (".jpg", ".jpeg"):
+                self._save_jpg_hq(merged.convert("RGB"), out_p)
+            elif out_ext == ".webp":
+                merged.save(out_p, "WEBP", quality=int(self.cfg.get("webp_quality", 95)), method=6)
+            elif out_ext == ".tiff":
+                merged.save(out_p, "TIFF", compression="tiff_deflate")
+            elif out_ext == ".bmp":
+                merged.convert("RGB").save(out_p, "BMP")
+            else:
+                self._save_png_lossless(merged, out_p)
+        elif aid == "img_half_size":
+            new_w = max(1, im.width // 2)
+            new_h = max(1, im.height // 2)
+            resized = im.resize((new_w, new_h), Image.LANCZOS)
+            out_ext = ext_in if ext_in in (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff") else ".png"
+            out_p = output_path(out_dir, stem + "_50", out_ext, overwrite)
+            self._save_image_as(resized, out_p, out_ext)
+        elif aid == "img_grayscale":
+            alpha = self._alpha_channel(im)
+            gray = ImageOps.grayscale(im)
+            # An RGB color profile is invalid for a grayscale image.
+            gray.info.pop("icc_profile", None)
+            if alpha is not None:
+                gray = gray.convert("LA")
+                gray.putalpha(alpha)
+            out_ext = ext_in if ext_in in (".jpg", ".jpeg", ".png", ".webp") else ".png"
+            out_p = output_path(out_dir, stem + "_gray", out_ext, overwrite)
+            if out_ext in (".jpg", ".jpeg"):
+                gray.save(out_p, "JPEG", quality=int(self.cfg.get("jpeg_quality", 98)), optimize=True)
+            else:
+                self._save_image_as(gray, out_p, out_ext)
+        elif aid == "strip_metadata":
+            src_im = im.convert("RGBA") if im.mode in ("P", "PA", "LA") else im
+            clean = Image.frombytes(src_im.mode, src_im.size, src_im.tobytes())
+            out_ext = ext_in if ext_in in (".jpg", ".jpeg", ".png", ".webp") else ".png"
+            out_p = output_path(out_dir, stem + "_clean", out_ext, overwrite)
+            if out_ext in (".jpg", ".jpeg"):
+                self._save_jpg_hq(clean, out_p, strip_meta=True)
+            elif out_ext == ".webp":
+                clean.save(out_p, "WEBP", quality=int(self.cfg.get("webp_quality", 95)), method=4)
+            else:
+                self._save_png_lossless(clean, out_p, strip_meta=True)
+            clean.close()
+            del clean
+        created_files.append(out_p)
+
+    def _convert_images_together(self, aid, stem_map, custom_out_dir, output_path, overwrite):
+        """
+        Run independent pictures on several processor cores. Returns {index: (files, reports, error)}
+        for the per-file loop, or {} when one at a time is the better choice.
+        """
+        workers = parallel_image_workers(len(self.files))
+        if (workers < 2 or aid not in _PARALLEL_IMAGE_ACTIONS
+                or any(os.path.splitext(path)[1].lower() not in ALL_IMAGE_EXTS for path in self.files)):
+            return {}
+        _ensure_heif_registered()
+        Image.init()
+        lock, reserved = threading.Lock(), set()
+
+        def reserve(directory, stem, ext, replace=False):
+            with lock:
+                path = output_path(directory, stem, ext, replace, reserved)
+                reserved.add(_output_path_key(path))
+                return path
+
+        def convert(index):
+            src, files, reports = self.files[index], [], []
+            try:
+                self._check_cancelled()
+                stem, custom = _conversion_stem(src, stem_map)
+                folder = custom_out_dir if os.path.isdir(custom_out_dir) else resolve_out_dir(src, self.cfg)
+                self._convert_image(aid, src, stem, custom, folder, reserve, overwrite, files, reports)
+                return files, reports, None
+            except Exception as error:  # reported per file by the caller
+                return files, reports, error
+
+        results, total = {}, len(self.files)
+        targets = {(custom_out_dir if os.path.isdir(custom_out_dir) else resolve_out_dir(src, self.cfg),
+                    os.path.normcase(_conversion_stem(src, stem_map)[0])) for src in self.files}
+        if len(targets) < total:
+            # Same names in one folder get numbers. In turn, so they match the preview.
+            workers = 1
+        with concurrent.futures.ThreadPoolExecutor(workers) as pool:
+            jobs = {pool.submit(convert, index): index for index in range(total)}
+            for done, job in enumerate(concurrent.futures.as_completed(jobs), 1):
+                index = jobs[job]
+                results[index] = job.result()
+                self.progress_changed.emit(int(5 + 90.0 * done / total), os.path.basename(self.files[index]))
+        return results
+
+    @staticmethod
+    def _pdf_image_bytes(path, image):
+        """The original JPEG when it is stored upright, otherwise a lossless copy of the upright picture."""
+        if os.path.splitext(path)[1].lower() in (".jpg", ".jpeg"):
+            with Image.open(path) as original:
+                upright = original.getexif().get(274, 1) == 1
+            if upright:
+                with open(path, "rb") as source:
+                    return source.read()
+        buffer = io.BytesIO()
+        (image if image.mode in ("RGB", "RGBA", "L") else image.convert("RGBA")).save(buffer, "PNG")
+        return buffer.getvalue()
+
     def run(self):
         protected_paths = {_output_path_key(path) for path in self.files}
         seen_outputs = 0
 
-        def output_path(directory, stem, ext, overwrite=False):
+        def output_path(directory, stem, ext, overwrite=False, reserved=()):
             nonlocal seen_outputs
             protected_paths.update(_output_path_key(path) for path in created_files[seen_outputs:])
             seen_outputs = len(created_files)
-            return get_unique_output_path(directory, stem, ext, overwrite, protected_paths)
+            return get_unique_output_path(directory, stem, ext, overwrite,
+                                          protected_paths.union(reserved) if reserved else protected_paths)
 
         overwrite = bool(self.cfg.get("overwrite_existing", False))
         custom_out_dir = str(self.extra.get("output_dir", "") or "").strip()
@@ -2188,7 +2636,7 @@ class ConversionWorker(QThread):
                     self.progress_changed.emit(15, "Mengarsipkan ke {0}...".format(fmt.upper()))
                     out_stem = str(self.extra.get("output_stem", "") or "").strip()
                     if not out_stem:
-                        out_stem = suggest_output_stem(self.files, fallback="Filee_Archive")
+                        out_stem = suggest_output_stem(self.files, fallback="Dropora_Archive")
                     vols, rep = self._pack_single_archive_unit(fmt, self.files, last_out_dir, out_stem, overwrite, self.extra)
                     created_files.extend(vols)
                     arc_reports.append(rep)
@@ -2198,7 +2646,7 @@ class ConversionWorker(QThread):
             elif aid in ("tar_gz_pack", "tar_pack"):
                 ext = ".tar.gz" if aid == "tar_gz_pack" else ".tar"
                 mode = "w:gz" if aid == "tar_gz_pack" else "w"
-                out_stem = str(self.extra.get("output_stem", "") or "").strip() or suggest_output_stem(self.files, fallback="Filee_Archive")
+                out_stem = str(self.extra.get("output_stem", "") or "").strip() or suggest_output_stem(self.files, fallback="Dropora_Archive")
                 out_tar = output_path(last_out_dir, sanitize_filename_stem(out_stem), ext, overwrite)
                 part_tar = self._make_part_path(out_tar)
                 entries = self._build_collision_free_entries(self.files, folder_structure=str(self.extra.get("folder_structure", "keep")))
@@ -2322,6 +2770,12 @@ class ConversionWorker(QThread):
                 total = len(self.files)
                 stem_map = dict(self.extra.get("stem_map", {}) or {})
                 comp_reports = []
+                finished = self._convert_images_together(aid, stem_map, custom_out_dir, output_path, overwrite)
+                if finished and self.is_cancelled():
+                    # Pictures that were done before the cancel are kept and reported.
+                    for index in sorted(finished):
+                        if finished[index][2] is None:
+                            created_files.extend(finished[index][0])
                 for idx, src in enumerate(self.files):
                     self._check_cancelled()
                     pct = int(5 + (90.0 * idx / max(1, total)))
@@ -2404,303 +2858,64 @@ class ConversionWorker(QThread):
                             "img_upscale_2x", "img_upscale_4x", "img_watermark",
                             "img_grayscale", "strip_metadata"
                         ):
-                            if aid == "strip_metadata" and ext_in == ".pdf":
-                                if not HAS_FITZ:
-                                    raise RuntimeError("PyMuPDF tidak tersedia.")
-                                doc = fitz.open(src)
-                                doc.set_metadata({})
-                                out_p = output_path(out_dir, stem + "_clean", ".pdf", overwrite)
-                                doc.save(out_p, garbage=3, deflate=True)
-                                doc.close()
-                                created_files.append(out_p)
-                                continue
+                            if idx in finished:
+                                files, reports, error = finished[idx]
+                                created_files.extend(files)
+                                comp_reports.extend(reports)
+                                if error is not None:
+                                    raise error
+                            else:
+                                self._convert_image(aid, src, stem, has_custom_stem, out_dir, output_path,
+                                                    overwrite, created_files, comp_reports)
 
+                        elif aid in ("img_ocr_txt", "img_ocr_pdf"):
                             im = self._open_image_any(src)
-                            if aid == "img_jpg":
-                                out_p = output_path(out_dir, stem, ".jpg", overwrite)
-                                self._save_jpg_hq(im, out_p)
-                            elif aid == "img_jpg_comp":
-                                out_p = output_path(out_dir, stem if has_custom_stem else (stem + "_70"), ".jpg", overwrite)
-                                self._save_jpg_hq(im, out_p, quality=int(self.cfg.get("jpeg_compress_quality", 70)))
-                            elif aid == "img_compress_smart":
-                                smart_stem = stem if has_custom_stem else (stem + "_compressed")
-                                if self._is_animated_image(im):
-                                    out_ext = image_compression_extension(src, smart=True, image=im)
-                                    out_p = output_path(out_dir, smart_stem, out_ext, overwrite)
-                                    encoder = self._animation_encoder(im, out_ext)
-                                    data = encoder(im.size, 75) if encoder is not None else None
-                                    im.close()
-                                    self._write_image_compression(src, out_p, out_ext, data)
-                                elif ext_in == ".png":
-                                    out_p = output_path(out_dir, smart_stem, ".png", overwrite)
-                                    q_im = im.convert("RGBA").quantize(colors=256, method=Image.FASTOCTREE)
-                                    q_im.save(out_p, "PNG", optimize=True)
-                                elif ext_in == ".webp":
-                                    out_p = output_path(out_dir, smart_stem, ".webp", overwrite)
-                                    im.save(out_p, "WEBP", quality=75, method=6)
-                                else:
-                                    out_p = output_path(out_dir, smart_stem, ".jpg", overwrite)
-                                    self._save_jpg_hq(im, out_p, quality=75, strip_meta=True)
-                            elif aid == "img_compress_custom":
-                                target_bytes = int(self.extra.get("target_bytes", 300 * 1024))
-                                priority = str(self.extra.get("priority", "") or "")
-                                if not priority:
-                                    priority = "quality" if bool(self.extra.get("anti_pecah", True)) else "size"
-                                anti_pecah = (priority == "quality")
-                                aggressive_pass = (priority == "size_harder")
-                                default_min_q = 80 if anti_pecah else (35 if aggressive_pass else 55)
-                                min_q = int(self.extra.get("min_quality", default_min_q))
-                                orig_bytes = os.path.getsize(src)
-                                out_ext = image_compression_extension(src, image=im)
-                                out_stem_use = stem if has_custom_stem else (stem + "_custom")
-                                out_p = output_path(out_dir, out_stem_use, out_ext, overwrite)
+                            if aid == "img_ocr_pdf":
+                                out_p = output_path(out_dir, stem + "_ocr", ".pdf", overwrite)
+                                part = self._make_part_path(out_p)
+                                ocr.image_to_pdf(im, self._pdf_image_bytes(src, im), part)
+                                self._commit_part(part, out_p)
+                            else:
+                                text = ocr.image_text(im)
+                                if not text:
+                                    raise RuntimeError("Tidak ada teks yang terbaca.")
+                                out_p = output_path(out_dir, stem, ".txt", overwrite)
+                                with open(out_p, "w", encoding="utf-8") as text_file:
+                                    text_file.write(text + "\n")
+                            im.close()
+                            created_files.append(out_p)
 
-                                def encode_static(size, quality):
-                                    buf = io.BytesIO()
-                                    pil_obj = im if size == im.size else im.resize(size, Image.LANCZOS)
-                                    if out_ext == ".png":
-                                        if not anti_pecah:
-                                            pil_obj = pil_obj.convert("RGBA").quantize(colors=256, method=Image.FASTOCTREE)
-                                        pil_obj.save(buf, "PNG", optimize=True)
-                                    elif out_ext == ".gif":
-                                        pil_obj.save(buf, "GIF", optimize=True)
-                                    elif out_ext == ".webp":
-                                        pil_obj.save(buf, "WEBP", quality=quality, method=6)
-                                    else:
-                                        kw = {"quality": quality, "optimize": True}
-                                        if quality >= 85:
-                                            kw["subsampling"] = 0
-                                        self._flatten_to_rgb(pil_obj).save(buf, "JPEG", **kw)
-                                    return buf.getvalue()
+                        elif aid in EXTRA_ACTIONS:
+                            suffix, extension, _engine = EXTRA_ACTIONS[aid]
+                            out_p = output_path(out_dir, stem if has_custom_stem else stem + suffix, extension, overwrite)
+                            part = self._make_part_path(out_p)
+                            extra_ops.run(self, aid, src, part, self.cfg)
+                            self._commit_part(part, out_p)
+                            created_files.append(out_p)
 
-                                encoder = (self._animation_encoder(im, out_ext)
-                                           if self._is_animated_image(im) else encode_static)
-                                best_bytes = None
-                                if encoder is not None:
-                                    # Both modes can reach the requested size. Quality priority
-                                    # first tries the full resolution down to min_quality; only
-                                    # then does it resize as little as possible. Size priority is
-                                    # more aggressive about quality, but also searches fully.
-                                    floor = 1
-                                    best_bytes = self._search_image_size(
-                                        im.size, encoder, target_bytes, min_q,
-                                        out_ext in (".jpg", ".jpeg", ".webp"), floor)
-                                im.close()
-                                self._write_image_compression(src, out_p, out_ext, best_bytes)
-                                actual_bytes = os.path.getsize(out_p)
-                                comp_reports.append({
-                                    "src": src,
-                                    "out": out_p,
-                                    "orig_bytes": orig_bytes,
-                                    "target_bytes": target_bytes,
-                                    "actual_bytes": actual_bytes,
-                                    "target_met": actual_bytes <= target_bytes,
-                                    "rasterized": False,
-                                    "priority": priority,
-                                    "is_pdf": False,
-                                })
-                            elif aid == "img_png":
-                                out_p = output_path(out_dir, stem, ".png", overwrite)
-                                if self._is_animated_image(im):
-                                    self._save_animated_image(im, out_p, "PNG")
-                                else:
-                                    self._save_png_lossless(im, out_p)
-                            elif aid == "img_webp":
-                                out_p = output_path(out_dir, stem, ".webp", overwrite)
-                                if self._is_animated_image(im):
-                                    self._save_animated_image(im, out_p, "WEBP")
-                                else:
-                                    im.save(
-                                        out_p, "WEBP",
-                                        quality=int(self.cfg.get("webp_quality", 95)),
-                                        lossless=bool(self.cfg.get("webp_lossless", False)),
-                                        method=4,
-                                    )
-                            elif aid == "img_gif":
-                                out_p = output_path(out_dir, stem, ".gif", overwrite)
-                                if self._is_animated_image(im):
-                                    self._save_animated_image(im, out_p, "GIF")
-                                else:
-                                    im.convert("RGBA").save(out_p, "GIF")
-                            elif aid == "img_trace_svg":
-                                out_p = output_path(out_dir, stem, ".svg", overwrite)
-                                q_im = im.convert("RGBA")
-                                if max(q_im.width, q_im.height) > 256:
-                                    q_im.thumbnail((256, 256), Image.LANCZOS)
-                                px = q_im.load()
-                                w_px, h_px = q_im.size
-                                svg_rects = []
-                                for y_i in range(h_px):
-                                    x_i = 0
-                                    while x_i < w_px:
-                                        r_c, g_c, b_c, a_c = px[x_i, y_i]
-                                        if a_c < 16:
-                                            x_i += 1
-                                            continue
-                                        run_len = 1
-                                        while x_i + run_len < w_px and px[x_i + run_len, y_i] == (r_c, g_c, b_c, a_c):
-                                            run_len += 1
-                                        op_attr = ' fill-opacity="{0:.2f}"'.format(a_c / 255.0) if a_c < 255 else ""
-                                        svg_rects.append(
-                                            '<rect x="{0}" y="{1}" width="{2}" height="1" fill="#{3:02X}{4:02X}{5:02X}"{6}/>'.format(
-                                                x_i, y_i, run_len, r_c, g_c, b_c, op_attr
-                                            )
-                                        )
-                                        x_i += run_len
-                                svg_doc = (
-                                    '<?xml version="1.0" encoding="UTF-8"?>\n'
-                                    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {0} {1}" width="{0}" height="{1}" shape-rendering="crispEdges">\n'
-                                    '{2}\n</svg>\n'
-                                ).format(w_px, h_px, "\n".join(svg_rects))
-                                with open(out_p, "w", encoding="utf-8") as sf:
-                                    sf.write(svg_doc)
-
-                            elif aid == "img_tiff":
-                                out_p = output_path(out_dir, stem, ".tiff", overwrite)
-                                im.save(out_p, "TIFF", compression="tiff_deflate")
-                            elif aid == "img_bmp":
-                                out_p = output_path(out_dir, stem, ".bmp", overwrite)
-                                self._flatten_to_rgb(im).save(out_p, "BMP")
-                            elif aid == "img_ico":
-                                out_p = output_path(out_dir, stem, ".ico", overwrite)
-                                ico_sizes = [(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
-                                im.convert("RGBA").save(out_p, format="ICO", sizes=ico_sizes)
-                            elif aid == "img_icns":
-                                out_p = output_path(out_dir, stem, ".icns", overwrite)
-                                im.convert("RGBA").save(out_p, format="ICNS")
-                            elif aid in ("img_upscale_2x", "img_upscale_4x"):
-                                scale = 4 if aid == "img_upscale_4x" else 2
-                                self.progress_changed.emit(25, "Upscaling {0}x HD...".format(scale))
-                                up = self._fast_upscale_image(im, scale)
-                                self.progress_changed.emit(75, "Menyimpan hasil HD...")
-                                out_ext = ext_in if ext_in in (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff") else ".png"
-                                out_p = output_path(out_dir, "{0}_{1}x".format(stem, scale), out_ext, overwrite)
-                                if out_ext in (".jpg", ".jpeg"):
-                                    self._save_jpg_hq(up, out_p)
-                                elif out_ext == ".webp":
-                                    up.save(out_p, "WEBP", quality=int(self.cfg.get("webp_quality", 95)), method=4)
-                                elif out_ext in (".tif", ".tiff"):
-                                    up.save(out_p, "TIFF", compression="tiff_deflate")
-                                elif out_ext == ".bmp":
-                                    self._flatten_to_rgb(up).save(out_p, "BMP")
-                                else:
-                                    self._save_png_lossless(up, out_p)
-                                up.close()
-                                del up
-                            elif aid == "img_watermark":
-                                from PIL import ImageDraw, ImageFont
-                                wm_text = str(self.extra.get("text", "RAHASIA") or "RAHASIA")
-                                wm_pos = str(self.extra.get("position", "center_diag"))
-                                wm_hex = str(self.extra.get("color", "#808080")).lstrip("#")
-                                wm_op = max(0.05, min(1.0, float(self.extra.get("opacity", 0.30))))
-                                wm_size = max(12, int(self.extra.get("font_size", 42)))
-                                try:
-                                    r_c = int(wm_hex[0:2], 16)
-                                    g_c = int(wm_hex[2:4], 16)
-                                    b_c = int(wm_hex[4:6], 16)
-                                except Exception:
-                                    r_c, g_c, b_c = 128, 128, 128
-                                alpha_c = int(round(255 * wm_op))
-
-                                base_rgba = im.convert("RGBA")
-                                bw, bh = base_rgba.size
-                                scaled_fs = max(14, int(round(wm_size * max(bw, bh) / 1000.0)))
-                                font_obj = None
-                                for fpath in (
-                                    r"C:\Windows\Fonts\segoeuib.ttf",
-                                    r"C:\Windows\Fonts\segoeui.ttf",
-                                    r"C:\Windows\Fonts\arialbd.ttf",
-                                    r"C:\Windows\Fonts\arial.ttf",
-                                ):
-                                    if os.path.exists(fpath):
-                                        try:
-                                            font_obj = ImageFont.truetype(fpath, scaled_fs)
-                                            break
-                                        except Exception:
-                                            pass
-                                if font_obj is None:
-                                    font_obj = ImageFont.load_default()
-
-                                overlay = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
-                                tmp_d = ImageDraw.Draw(overlay)
-                                bbox = tmp_d.textbbox((0, 0), wm_text, font=font_obj)
-                                tw, th = max(1, bbox[2] - bbox[0]), max(1, bbox[3] - bbox[1])
-
-                                def _make_stamp(rot_deg=0):
-                                    st = Image.new("RGBA", (tw + 24, th + 24), (0, 0, 0, 0))
-                                    sd = ImageDraw.Draw(st)
-                                    sd.text((12 - bbox[0], 12 - bbox[1]), wm_text, font=font_obj, fill=(r_c, g_c, b_c, alpha_c))
-                                    if rot_deg:
-                                        st = st.rotate(rot_deg, expand=True, resample=Image.BICUBIC)
-                                    return st
-
-                                if wm_pos == "center_diag":
-                                    st = _make_stamp(35)
-                                    overlay.alpha_composite(st, ((bw - st.width) // 2, (bh - st.height) // 2))
-                                elif wm_pos == "tiled":
-                                    st = _make_stamp(35)
-                                    step_x = max(st.width + 60, bw // 3)
-                                    step_y = max(st.height + 60, bh // 3)
-                                    for yy in range(-st.height // 2, bh + st.height, step_y):
-                                        for xx in range(-st.width // 2, bw + st.width, step_x):
-                                            overlay.alpha_composite(st, (xx, yy))
-                                else:
-                                    st = _make_stamp(0)
-                                    pad = max(16, min(bw, bh) // 30)
-                                    if wm_pos == "bottom_right":
-                                        px_o, py_o = bw - st.width - pad, bh - st.height - pad
-                                    elif wm_pos == "bottom_left":
-                                        px_o, py_o = pad, bh - st.height - pad
-                                    elif wm_pos == "top_center":
-                                        px_o, py_o = (bw - st.width) // 2, pad
-                                    else:
-                                        px_o, py_o = (bw - st.width) // 2, (bh - st.height) // 2
-                                    overlay.alpha_composite(st, (px_o, py_o))
-
-                                merged = Image.alpha_composite(base_rgba, overlay)
-                                out_ext = ext_in if ext_in in (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff") else ".png"
-                                out_p = output_path(out_dir, stem + "_watermark", out_ext, overwrite)
-                                if out_ext in (".jpg", ".jpeg"):
-                                    self._save_jpg_hq(merged.convert("RGB"), out_p)
-                                elif out_ext == ".webp":
-                                    merged.save(out_p, "WEBP", quality=int(self.cfg.get("webp_quality", 95)), method=6)
-                                elif out_ext == ".tiff":
-                                    merged.save(out_p, "TIFF", compression="tiff_deflate")
-                                elif out_ext == ".bmp":
-                                    merged.convert("RGB").save(out_p, "BMP")
-                                else:
-                                    self._save_png_lossless(merged, out_p)
-                            elif aid == "img_half_size":
-                                new_w = max(1, im.width // 2)
-                                new_h = max(1, im.height // 2)
-                                resized = im.resize((new_w, new_h), Image.LANCZOS)
-                                out_ext = ext_in if ext_in in (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff") else ".png"
-                                out_p = output_path(out_dir, stem + "_50", out_ext, overwrite)
-                                if out_ext in (".jpg", ".jpeg"):
-                                    self._save_jpg_hq(resized, out_p)
-                                else:
-                                    self._save_png_lossless(resized, out_p)
-                            elif aid == "img_grayscale":
-                                gray = ImageOps.grayscale(im)
-                                out_ext = ext_in if ext_in in (".jpg", ".jpeg", ".png", ".webp") else ".png"
-                                out_p = output_path(out_dir, stem + "_gray", out_ext, overwrite)
-                                if out_ext in (".jpg", ".jpeg"):
-                                    gray.save(out_p, "JPEG", quality=int(self.cfg.get("jpeg_quality", 98)), optimize=True)
-                                else:
-                                    gray.save(out_p, "PNG", optimize=True)
-                            elif aid == "strip_metadata":
-                                src_im = im.convert("RGBA") if im.mode in ("P", "PA", "LA") else im
-                                clean = Image.frombytes(src_im.mode, src_im.size, src_im.tobytes())
-                                out_ext = ext_in if ext_in in (".jpg", ".jpeg", ".png", ".webp") else ".png"
-                                out_p = output_path(out_dir, stem + "_clean", out_ext, overwrite)
-                                if out_ext in (".jpg", ".jpeg"):
-                                    self._save_jpg_hq(clean, out_p, strip_meta=True)
-                                elif out_ext == ".webp":
-                                    clean.save(out_p, "WEBP", quality=int(self.cfg.get("webp_quality", 95)), method=4)
-                                else:
-                                    self._save_png_lossless(clean, out_p, strip_meta=True)
-                                clean.close()
-                                del clean
+                        elif aid in ("pdf_ocr", "pdf_ocr_txt"):
+                            def on_page(number, count, base=pct, name=bname):
+                                self._check_cancelled()
+                                self.progress_changed.emit(
+                                    int(base + 90.0 / total * number / max(1, count)),
+                                    "OCR {0}/{1}: {2}".format(number + 1, count, name))
+                            if aid == "pdf_ocr":
+                                out_p = output_path(out_dir, stem + "_ocr", ".pdf", overwrite)
+                                part = self._make_part_path(out_p)
+                                if not ocr.pdf_to_searchable(src, part, on_page):
+                                    raise RuntimeError("Tidak ada halaman hasil scan yang perlu dibaca. "
+                                                       "Teks PDF ini sudah bisa dicari, atau tidak ada tulisan.")
+                                self._commit_part(part, out_p)
+                            else:
+                                pages = ocr.pdf_text(src, on_page)
+                                if not any(pages):
+                                    raise RuntimeError("Tidak ada teks yang terbaca.")
+                                out_p = output_path(out_dir, stem + "_ocr", ".txt", overwrite)
+                                if len(pages) > 1:
+                                    pages = ["--- Halaman {0} ---\n{1}".format(number, text)
+                                             for number, text in enumerate(pages, 1)]
+                                with open(out_p, "w", encoding="utf-8") as text_file:
+                                    text_file.write("\n\n".join(pages) + "\n")
                             created_files.append(out_p)
 
                         # 2. SVG VECTOR
@@ -3630,7 +3845,7 @@ class ConversionWorker(QThread):
                             ffmpeg = find_ffmpeg(self.cfg)
                             if not ffmpeg:
                                 raise RuntimeError(
-                                    "FFmpeg tidak ditemukan. Letakkan ffmpeg.exe di folder yang sama dengan Filee_Win7.exe."
+                                    "FFmpeg tidak ditemukan. Letakkan ffmpeg.exe di folder yang sama dengan Dropora.exe."
                                 )
                             crf = str(int(self.cfg.get("video_crf", 18)))
                             ab = str(self.cfg.get("audio_bitrate", "320k"))

@@ -82,7 +82,7 @@ def format_bytes_human(num_bytes):
     return "{0:.2f} GB".format(b / (1024.0 * 1024.0 * 1024.0))
 
 
-def sanitize_filename_stem(stem, fallback="Filee_Output"):
+def sanitize_filename_stem(stem, fallback="Dropora_Output"):
     """Removes invalid Windows filename characters and avoids reserved device names."""
     s = str(stem or "").strip()
     cleaned = "".join("_" if (ch in WINDOWS_INVALID_CHARS or ord(ch) < 32) else ch for ch in s)
@@ -122,7 +122,7 @@ def get_parent_folder_name(path):
     return sanitize_filename_stem(name, fallback="")
 
 
-def suggest_output_stem(files, default_suffix="", fallback="Filee_Output"):
+def suggest_output_stem(files, default_suffix="", fallback="Dropora_Output"):
     """
     Suggests an intelligent editable output stem:
     - Single file/folder: uses that file stem or folder name + default_suffix.
@@ -200,7 +200,7 @@ def find_safe_archive_stem(out_dir, stem, ext):
     Returns the first stem (`stem`, `stem_1`, `stem_2`, ...) for which
     `find_existing_archive_family(out_dir, cand, ext)` is completely empty.
     """
-    safe = sanitize_filename_stem(stem, fallback="Filee_Archive")
+    safe = sanitize_filename_stem(stem, fallback="Dropora_Archive")
     if not find_existing_archive_family(out_dir, safe, ext):
         return safe
     idx = 1

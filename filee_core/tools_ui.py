@@ -26,9 +26,8 @@ from PyQt5.QtGui import QPainter, QPen, QColor, QPixmap, QImage
 
 try:
     from PIL import Image, ImageOps, ImageEnhance, ImageFilter
-    HAS_PIL = True
 except Exception:
-    HAS_PIL = False
+    pass
 
 try:
     import fitz
@@ -36,20 +35,24 @@ try:
 except Exception:
     HAS_FITZ = False
 
-try:
-    import pillow_heif
-    pillow_heif.register_heif_opener()
-except Exception:
-    pass
-
-try:
-    from psd_tools import PSDImage
-    HAS_PSD = True
-except Exception:
-    HAS_PSD = False
-
+from .dialog_common import (
+    HAS_PIL,
+    HAS_PSD,
+    _has_alpha,
+    _active_theme_palette,
+    _make_card_frame,
+    _make_footer_buttons,
+    _open_image_safe,
+    _pil_to_qpixmap,
+    _qpixmap_to_pil,
+    _save_image_output,
+    _save_pil_preserve_quality,
+    _scroll_dialog_body,
+    _setup_filee_dialog,
+)
+from .crop_tool import CropToolDialog, _CropCanvas, _ImageCropCanvas, paint_checkerboard
 from .converters import batch_preview, get_unique_output_path, resolve_out_dir, image_compression_extension
-from .win7_compat import get_resource_path, load_config, load_theme_palette, active_theme_palette, find_7zip, find_rar
+from .win7_compat import get_resource_path, load_config, load_theme_palette, find_7zip, find_rar
 from .icons import get_svg_icon
 from .output_naming import (
     SPLIT_VOLUME_PRESETS,
@@ -62,690 +65,6 @@ from .output_naming import (
 )
 from .file_ops import BatchRenameError, BatchRenameCancelled, plan_batch_rename, apply_batch_rename
 from .i18n import translate_qt_tree
-
-
-def _active_theme_palette():
-    try:
-        return active_theme_palette()
-    except Exception:
-        return {"page": "#1B1B19", "surface": "#262624", "surfaceAlt": "#31312E", "accent": "#7F77DD", "border": "#454542", "warning": "#EF9F27", "success": "#5DCAA5", "error": "#F09595"}
-
-
-def _setup_filee_dialog(dlg, win_title, heading, subtext=""):
-    """Applies unified Filee Classic chrome (icon, margins, header) to all Donut tool dialogs."""
-    dlg.setWindowTitle(win_title)
-    dlg.setWindowFlag(Qt.WindowMaximizeButtonHint, True)
-    dlg.setSizeGripEnabled(True)
-    icon_p = get_resource_path(os.path.join("assets", "filee.ico"))
-    if os.path.exists(icon_p):
-        dlg.setWindowIcon(QtGui.QIcon(icon_p))
-    root = QtWidgets.QVBoxLayout(dlg)
-    root.setContentsMargins(20, 18, 20, 18)
-    root.setSpacing(12)
-    hdr = QtWidgets.QVBoxLayout()
-    hdr.setSpacing(2)
-    lbl_h = QtWidgets.QLabel(heading)
-    lbl_h.setObjectName("SectionTitle")
-    hdr.addWidget(lbl_h)
-    if subtext:
-        lbl_s = QtWidgets.QLabel(subtext)
-        lbl_s.setObjectName("MutedText")
-        lbl_s.setTextFormat(Qt.PlainText)
-        lbl_s.setWordWrap(True)
-        lbl_s.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Preferred)
-        hdr.addWidget(lbl_s)
-    root.addLayout(hdr)
-    # Respect the active display at normal and elevated DPI. Run once more after
-    # the constructor has added its content, because sizeHint can grow then.
-    def clamp_initial_size():
-        if not dlg or dlg.isHidden():
-            return
-        screen = dlg.screen()
-        if screen is None:
-            return
-        available = screen.availableGeometry()
-        max_width = max(420, available.width() - 32)
-        max_height = max(320, available.height() - 48)
-        dlg.resize(min(dlg.width(), max_width), min(dlg.height(), max_height))
-    QtCore.QTimer.singleShot(0, clamp_initial_size)
-    # Tool dialogs contain older, literal labels. Translate after construction
-    # and keep a light watcher while open so status/preview labels are covered.
-    lang = str(load_config().get("language", "id") or "id")
-    if lang == "en":
-        timer = QtCore.QTimer(dlg)
-        timer.setInterval(450)
-        was_visible = [False]
-        def translate_visible_dialog():
-            if dlg.isVisible():
-                was_visible[0] = True
-                translate_qt_tree(dlg, lang)
-            elif was_visible[0]:
-                timer.stop()
-        timer.timeout.connect(translate_visible_dialog)
-        timer.start()
-    return root
-
-
-def _make_card_frame(margins=(14, 12, 14, 12), spacing=10):
-    card = QtWidgets.QFrame()
-    card.setObjectName("Card")
-    lay = QtWidgets.QVBoxLayout(card)
-    lay.setContentsMargins(*margins)
-    lay.setSpacing(spacing)
-    return card, lay
-
-
-def _scroll_dialog_body(dialog, root):
-    """Keep the primary buttons visible when long forms exceed the screen."""
-    scroll = QtWidgets.QScrollArea()
-    scroll.setWidgetResizable(True)
-    scroll.setMinimumHeight(120)
-    content = QtWidgets.QWidget()
-    body = QtWidgets.QVBoxLayout(content)
-    body.setContentsMargins(0, 0, 4, 0)
-    body.setSpacing(root.spacing())
-    scroll.setWidget(content)
-    root.addWidget(scroll, 1)
-    screen = dialog.screen().availableGeometry()
-    dialog.resize(min(dialog.width(), screen.width() - 32),
-                  min(dialog.height(), screen.height() - 64))
-    return body
-
-
-def _make_footer_buttons(dlg, ok_text, ok_slot, cancel_text="Batal", extra_left=None):
-    row = QtWidgets.QHBoxLayout()
-    row.setSpacing(8)
-    if extra_left:
-        for w in extra_left:
-            row.addWidget(w)
-    row.addStretch()
-    btn_c = QtWidgets.QPushButton(cancel_text)
-    btn_c.setCursor(Qt.PointingHandCursor)
-    btn_c.clicked.connect(dlg.reject)
-    btn_ok = QtWidgets.QPushButton(ok_text)
-    btn_ok.setObjectName("PrimaryBtn")
-    btn_ok.setCursor(Qt.PointingHandCursor)
-    btn_ok.setDefault(True)
-    btn_ok.clicked.connect(ok_slot)
-    row.addWidget(btn_c)
-    row.addWidget(btn_ok)
-    return row
-
-
-def _open_image_safe(path):
-    ext = os.path.splitext(path)[1].lower()
-    if ext in (".psd", ".psb") and HAS_PSD:
-        return PSDImage.open(path).composite()
-    return Image.open(path)
-
-
-def _pil_to_qpixmap(pil_img):
-    rgba = pil_img.convert("RGBA")
-    data = rgba.tobytes("raw", "RGBA")
-    qimg = QImage(data, rgba.width, rgba.height, QImage.Format_RGBA8888)
-    return QPixmap.fromImage(qimg.copy())
-
-
-def _save_pil_preserve_quality(pil_img, out_path, cfg):
-    ext = os.path.splitext(out_path)[1].lower()
-    dpi = cfg.get("crop_output_dpi")
-    metadata = {"dpi": (dpi, dpi)} if dpi else {}
-    if ext in (".jpg", ".jpeg"):
-        rgb = pil_img.convert("RGB")
-        kw = {"quality": int(cfg.get("jpeg_quality", 98)), "optimize": True}
-        if cfg.get("jpeg_subsampling_444", True):
-            kw["subsampling"] = 0
-        rgb.save(out_path, "JPEG", **kw, **metadata)
-    elif ext == ".webp":
-        if dpi:
-            from PIL.TiffImagePlugin import IFDRational
-            exif = Image.Exif()
-            exif[282] = exif[283] = IFDRational(dpi)
-            exif[296] = 2
-            metadata = {"exif": exif.tobytes()}
-        pil_img.save(out_path, "WEBP", quality=int(cfg.get("webp_quality", 95)), method=4, **metadata)
-    elif ext == ".bmp":
-        pil_img.convert("RGB").save(out_path, "BMP", **metadata)
-    elif ext in (".tif", ".tiff"):
-        pil_img.save(out_path, "TIFF", compression="tiff_deflate", **metadata)
-    else:
-        pil_img.save(out_path, "PNG", compress_level=3, **metadata)
-
-
-def _save_image_output(dialog, image, source_path, suffix, dpi=None):
-    out_dir = resolve_out_dir(source_path, dialog.cfg)
-    stem, ext = os.path.splitext(os.path.basename(source_path))
-    if ext.lower() not in (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"):
-        ext = ".png"
-    overwrite = bool(dialog.cfg.get("overwrite_existing", False))
-    destination = get_unique_output_path(out_dir, stem + suffix, ext, overwrite)
-    pending = None
-    try:
-        with tempfile.NamedTemporaryFile(dir=out_dir, suffix=ext, prefix=".filee_", delete=False) as tmp:
-            pending = tmp.name
-        cfg = dict(dialog.cfg, crop_output_dpi=dpi) if dpi else dialog.cfg
-        _save_pil_preserve_quality(image, pending, cfg)
-        if overwrite:
-            os.replace(pending, destination)
-        else:
-            # Windows rename fails if another process has created the destination.
-            os.rename(pending, destination)
-    except (OSError, ValueError) as exc:
-        QtWidgets.QMessageBox.warning(dialog, "Simpan Gambar", "Gagal menyimpan gambar.\n" + str(exc))
-        return
-    finally:
-        if pending and os.path.exists(pending):
-            try:
-                os.unlink(pending)
-            except OSError:
-                pass
-    dialog.output_path = destination
-    dialog.accept()
-
-
-# ---------------------------------------------------------------------------
-# 1. VISUAL IMAGE CROP DIALOG
-# ---------------------------------------------------------------------------
-class _CropCanvas(QtWidgets.QWidget):
-    def __init__(self, pixmap, parent=None):
-        super(_CropCanvas, self).__init__(parent)
-        self.orig_pixmap = pixmap
-        self.aspect_ratio = 0.0  # 0 = free
-        self.dragging = False
-        self.start_pt = QPoint()
-        self.end_pt = QPoint()
-        self.sel_rect = QRect()
-        self.custom_box = None
-        self.setMinimumSize(420, 320)
-
-    def set_aspect_ratio(self, ratio):
-        self.aspect_ratio = ratio
-        self.update()
-
-    def _display_rect(self):
-        if self.orig_pixmap.isNull():
-            return QRect()
-        scaled = self.orig_pixmap.size()
-        scaled.scale(self.size() - QSize(16, 16), Qt.KeepAspectRatio)
-        x = (self.width() - scaled.width()) // 2
-        y = (self.height() - scaled.height()) // 2
-        return QRect(x, y, scaled.width(), scaled.height())
-
-    def mousePressEvent(self, event):
-        if event.button() == Qt.LeftButton and self._display_rect().contains(event.pos()):
-            self.custom_box = None
-            self.dragging = True
-            self.start_pt = event.pos()
-            self.end_pt = event.pos()
-            self.sel_rect = QRect(self.start_pt, self.end_pt)
-            self.update()
-
-    def _update_drag(self, point):
-        display = self._display_rect()
-        x = max(display.left(), min(point.x(), display.right()))
-        y = max(display.top(), min(point.y(), display.bottom()))
-        if self.aspect_ratio > 0:
-            dx, dy = x - self.start_pt.x(), y - self.start_pt.y()
-            scale_ratio = (display.width() * self.orig_pixmap.height()
-                           / float(display.height() * self.orig_pixmap.width()))
-            ratio = self.aspect_ratio * scale_ratio
-            width = min(abs(dx) + 1, (abs(dy) + 1) * ratio)
-            height = width / ratio
-            x = self.start_pt.x() + (round(width) - 1) * (1 if dx >= 0 else -1)
-            y = self.start_pt.y() + (round(height) - 1) * (1 if dy >= 0 else -1)
-        self.end_pt = QPoint(x, y)
-        self.sel_rect = QRect(self.start_pt, self.end_pt).normalized()
-        self.update()
-
-    def mouseMoveEvent(self, event):
-        if self.dragging:
-            self._update_drag(event.pos())
-
-    def mouseReleaseEvent(self, event):
-        if event.button() == Qt.LeftButton and self.dragging:
-            self._update_drag(event.pos())
-            self.custom_box = self.get_image_crop_box()
-            self.sel_rect = QRect()
-            self.dragging = False
-            self.update()
-
-    def get_image_crop_box(self):
-        if self.custom_box is not None:
-            return self.custom_box
-        disp = self._display_rect()
-        if disp.isEmpty() or self.sel_rect.isEmpty():
-            return None
-        inter = self.sel_rect.intersected(disp)
-        if inter.width() < 4 or inter.height() < 4:
-            return None
-        sx = self.orig_pixmap.width() / float(disp.width())
-        sy = self.orig_pixmap.height() / float(disp.height())
-        left = int((inter.left() - disp.left()) * sx)
-        top = int((inter.top() - disp.top()) * sy)
-        right = int((inter.right() + 1 - disp.left()) * sx)
-        bottom = int((inter.bottom() + 1 - disp.top()) * sy)
-        left = max(0, min(left, self.orig_pixmap.width() - 1))
-        top = max(0, min(top, self.orig_pixmap.height() - 1))
-        right = max(left + 1, min(right, self.orig_pixmap.width()))
-        bottom = max(top + 1, min(bottom, self.orig_pixmap.height()))
-        return (left, top, right, bottom)
-
-    def paintEvent(self, event):
-        pal = _active_theme_palette()
-        p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing, True)
-        p.fillRect(self.rect(), QColor(pal.get("page", "#1B1B19")))
-        disp = self._display_rect()
-        if not disp.isEmpty():
-            p.drawPixmap(disp, self.orig_pixmap)
-        selection = self.sel_rect
-        if self.custom_box is not None and not disp.isEmpty():
-            left, top, right, bottom = self.custom_box
-            sx = disp.width() / float(self.orig_pixmap.width())
-            sy = disp.height() / float(self.orig_pixmap.height())
-            selection = QRect(disp.x() + int(left * sx), disp.y() + int(top * sy),
-                              max(1, int((right - left) * sx)), max(1, int((bottom - top) * sy)))
-        if not selection.isEmpty():
-            inter = selection.intersected(disp)
-            acc = QColor(pal.get("accent", "#7F77DD"))
-            p.setPen(QPen(acc, 2, Qt.SolidLine))
-            # Darken only the part that will be removed, like a crop shield.
-            shield = QColor(0, 0, 0, 150)
-            p.save()
-            p.setClipRegion(QtGui.QRegion(disp).subtracted(QtGui.QRegion(inter)))
-            p.fillRect(disp, shield)
-            p.restore()
-            p.setBrush(Qt.NoBrush)
-            p.drawRect(inter)
-
-
-class _ImageCropCanvas(_CropCanvas):
-    selection_changed = QtCore.pyqtSignal()
-
-    def __init__(self, pixmap):
-        super().__init__(pixmap)
-        self.quad = []
-        self.perspective = False
-        self.fixed_size = False
-        self._handle = None
-        self._drag_shape = None
-        self._origin = None
-        self.setMouseTracking(True)
-
-    def set_perspective(self, enabled):
-        self.perspective = enabled
-        if enabled and not self.quad:
-            w, h = self.orig_pixmap.width(), self.orig_pixmap.height()
-            box = self.custom_box or (w * .08, h * .08, w * .92, h * .92)
-            self.quad = self._corners(box)
-        self._changed()
-
-    @staticmethod
-    def _corners(box):
-        l, t, r, b = box
-        return [QtCore.QPointF(x, y) for x, y in ((l, t), (r, t), (r, b), (l, b))]
-
-    def _changed(self):
-        self.update()
-        self.selection_changed.emit()
-
-    def _image_point(self, pos):
-        d = self._display_rect()
-        w, h = self.orig_pixmap.width(), self.orig_pixmap.height()
-        return QtCore.QPointF(
-            max(0, min(w, (pos.x() - d.x()) * w / d.width())),
-            max(0, min(h, (pos.y() - d.y()) * h / d.height())))
-
-    def _view_points(self, points):
-        d = self._display_rect()
-        sx = d.width() / self.orig_pixmap.width()
-        sy = d.height() / self.orig_pixmap.height()
-        return [QtCore.QPointF(d.x() + pt.x() * sx, d.y() + pt.y() * sy) for pt in points]
-
-    def _points(self):
-        if self.perspective:
-            return self.quad
-        box = self.get_image_crop_box()
-        return self._corners(box) if box else []
-
-    @staticmethod
-    def _convex(points):
-        for i in range(4):
-            a, b, c = (points[(i + j) % 4] for j in range(3))
-            cross = (b.x() - a.x()) * (c.y() - b.y()) - (b.y() - a.y()) * (c.x() - b.x())
-            if cross <= 0.5:
-                return False
-        return True
-
-    def _hit_handle(self, pos, points):
-        if self.fixed_size and not self.perspective:
-            return None
-        for i, point in enumerate(self._view_points(points)):
-            if QtCore.QLineF(point, QtCore.QPointF(pos)).length() <= 10:
-                return i
-        return None
-
-    def mousePressEvent(self, event):
-        if event.button() != Qt.LeftButton or self._display_rect().isEmpty():
-            return
-        points = self._points()
-        pt = self._image_point(event.pos())
-        self._handle = self._hit_handle(event.pos(), points)
-        if self._handle is not None or (points and QtGui.QPolygonF(points).containsPoint(pt, Qt.OddEvenFill)
-                                        and self._display_rect().contains(event.pos())):
-            self._origin, self._drag_shape = pt, points
-        elif not self.perspective and not self.fixed_size:
-            super().mousePressEvent(event)
-
-    def _edit_selection(self, location):
-        pt = self._image_point(location)
-        points = list(self._drag_shape)
-        w, h = self.orig_pixmap.width(), self.orig_pixmap.height()
-        if self._handle is None:
-            dx = max(-min(p.x() for p in points),
-                     min(w - max(p.x() for p in points), round(pt.x() - self._origin.x())))
-            dy = max(-min(p.y() for p in points),
-                     min(h - max(p.y() for p in points), round(pt.y() - self._origin.y())))
-            points = [p + QtCore.QPointF(dx, dy) for p in points]
-        elif self.perspective:
-            points[self._handle] = pt
-            if not self._convex(points):
-                return
-        else:
-            opposite = points[(self._handle + 2) % 4]
-            sx = -1 if self._handle in (0, 3) else 1
-            sy = -1 if self._handle in (0, 1) else 1
-            width = max(1, (pt.x() - opposite.x()) * sx)
-            height = max(1, (pt.y() - opposite.y()) * sy)
-            if self.aspect_ratio:
-                width = min(width, height * self.aspect_ratio)
-                height = width / self.aspect_ratio
-            corner = opposite + QtCore.QPointF(sx * width, sy * height)
-            rect = QtCore.QRectF(opposite, corner).normalized()
-            points = self._corners((rect.left(), rect.top(), rect.right(), rect.bottom()))
-        if self.perspective:
-            self.quad = points
-        else:
-            left = max(0, min(w - 1, round(points[0].x())))
-            top = max(0, min(h - 1, round(points[0].y())))
-            right = max(left + 1, min(w, round(points[2].x())))
-            bottom = max(top + 1, min(h, round(points[2].y())))
-            self.custom_box = (left, top, right, bottom)
-        self._changed()
-
-    def mouseMoveEvent(self, event):
-        if self._drag_shape is not None:
-            self._edit_selection(event.pos())
-        elif self.dragging:
-            super().mouseMoveEvent(event)
-            self.selection_changed.emit()
-        else:
-            points = self._points()
-            index = self._hit_handle(event.pos(), points)
-            if index is not None:
-                self.setCursor(Qt.SizeFDiagCursor if index % 2 == 0 else Qt.SizeBDiagCursor)
-            elif points and not self._display_rect().isEmpty() and QtGui.QPolygonF(points).containsPoint(
-                    self._image_point(event.pos()), Qt.OddEvenFill):
-                self.setCursor(Qt.SizeAllCursor)
-            else:
-                self.setCursor(Qt.CrossCursor)
-
-    def mouseReleaseEvent(self, event):
-        if event.button() == Qt.LeftButton and self._drag_shape is not None:
-            self._edit_selection(event.pos())
-            self._drag_shape = self._origin = self._handle = None
-        else:
-            super().mouseReleaseEvent(event)
-            self.selection_changed.emit()
-
-    def paintEvent(self, event):
-        p = QPainter(self)
-        p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
-        p.fillRect(self.rect(), QColor(_active_theme_palette()["page"]))
-        d = self._display_rect()
-        if d.isEmpty():
-            return
-        p.drawPixmap(d, self.orig_pixmap)
-        points = self._view_points(self._points())
-        if not points:
-            return
-        mask = QtGui.QPainterPath()
-        mask.setFillRule(Qt.OddEvenFill)
-        mask.addRect(QtCore.QRectF(d))
-        mask.addPolygon(QtGui.QPolygonF(points))
-        mask.closeSubpath()
-        p.fillPath(mask, QColor(0, 0, 0, 155))
-        a, b, c, e = points
-        p.setPen(QPen(QColor(255, 255, 255, 120), 1))
-        for t in (1 / 3.0, 2 / 3.0):
-            p.drawLine(a + (b - a) * t, e + (c - e) * t)
-            p.drawLine(a + (e - a) * t, b + (c - b) * t)
-        p.setPen(QPen(QColor("#ffffff"), 1.5))
-        p.setBrush(Qt.NoBrush)
-        p.drawPolygon(QtGui.QPolygonF(points))
-        p.setBrush(QColor("#ffffff"))
-        p.setPen(QPen(QColor(_active_theme_palette()["accent"]), 1.5))
-        for pt in points:
-            if self.fixed_size and not self.perspective:
-                p.setBrush(QColor(_active_theme_palette()["accent"]))
-            p.drawRect(QtCore.QRectF(pt.x() - 4, pt.y() - 4, 8, 8))
-
-    def perspective_size(self):
-        a, b, c, d = self.quad
-        return (max(1, round(max(QtCore.QLineF(a, b).length(), QtCore.QLineF(d, c).length()))),
-                max(1, round(max(QtCore.QLineF(a, d).length(), QtCore.QLineF(b, c).length()))))
-
-    def straighten(self, image, size):
-        destination = self._corners((0, 0, size[0], size[1]))
-        transform = QtGui.QTransform()
-        if not self._convex(self.quad) or not QtGui.QTransform.quadToQuad(
-                QtGui.QPolygonF(destination), QtGui.QPolygonF(self.quad), transform):
-            raise ValueError("Geser sudut hingga membentuk bidang yang valid.")
-        k = transform.m33()
-        if not k:
-            raise ValueError("Sudut crop tidak dapat diluruskan.")
-        coeffs = tuple(n / k for n in (transform.m11(), transform.m21(), transform.dx(),
-                                       transform.m12(), transform.m22(), transform.dy(),
-                                       transform.m13(), transform.m23()))
-        if image.mode in ("P", "1"):
-            image = image.convert("RGBA")
-        return image.transform(size, Image.Transform.PERSPECTIVE, coeffs, Image.Resampling.BICUBIC)
-
-
-class CropToolDialog(QtWidgets.QDialog):
-    def __init__(self, image_path, cfg, parent=None):
-        super(CropToolDialog, self).__init__(parent)
-        self.image_path = image_path
-        self.cfg = cfg
-        self.output_path = None
-        self.resize(800, 600)
-
-        self.pil_img = _open_image_safe(image_path)
-        try:
-            self.pil_img = ImageOps.exif_transpose(self.pil_img)
-        except Exception:
-            pass
-
-        layout = _setup_filee_dialog(
-            self,
-            "Filee Classic — Crop " + os.path.basename(image_path),
-            "Crop Gambar",
-            "Tarik pilihan atau geser pegangannya. Bagian yang gelap akan dibuang.",
-        )
-        card_top, ct_lay = _make_card_frame((14, 10, 14, 10), 8)
-        top_bar = QtWidgets.QHBoxLayout()
-        top_bar.setSpacing(10)
-        self.cb_mode = QtWidgets.QComboBox()
-        self.cb_mode.addItems(["Persegi panjang", "Perspektif · 4 sudut"])
-        top_bar.addWidget(QtWidgets.QLabel("Mode:"))
-        top_bar.addWidget(self.cb_mode)
-        top_bar.addWidget(QtWidgets.QLabel("Rasio:"))
-        self.cb_ratio = QtWidgets.QComboBox()
-        self.cb_ratio.setMinimumWidth(128)
-        self.cb_ratio.addItems(["Bebas (Free)", "1 : 1 (Persegi)", "16 : 9", "4 : 3", "3 : 2"])
-        self.cb_ratio.currentIndexChanged.connect(self._on_ratio)
-        top_bar.addWidget(self.cb_ratio)
-        top_bar.addStretch()
-        lbl_dim = QtWidgets.QLabel("{0} × {1} px".format(self.pil_img.width, self.pil_img.height))
-        lbl_dim.setObjectName("MutedText")
-        top_bar.addWidget(lbl_dim)
-        ct_lay.addLayout(top_bar)
-        size_row = QtWidgets.QHBoxLayout()
-        size_row.addWidget(QtWidgets.QLabel("Ukuran kustom:"))
-        self.sp_crop_w = QtWidgets.QSpinBox()
-        self.sp_crop_w.setRange(1, self.pil_img.width)
-        self.sp_crop_w.setValue(self.pil_img.width)
-        self.sp_crop_h = QtWidgets.QSpinBox()
-        self.sp_crop_h.setRange(1, self.pil_img.height)
-        self.sp_crop_h.setValue(self.pil_img.height)
-        self.size_fields = QtWidgets.QStackedWidget()
-        px_fields = QtWidgets.QWidget()
-        px_row = QtWidgets.QHBoxLayout(px_fields)
-        px_row.setContentsMargins(0, 0, 0, 0)
-        px_row.addWidget(self.sp_crop_w)
-        px_row.addWidget(QtWidgets.QLabel("×"))
-        px_row.addWidget(self.sp_crop_h)
-        self.size_fields.addWidget(px_fields)
-
-        cm_fields = QtWidgets.QWidget()
-        cm_row = QtWidgets.QHBoxLayout(cm_fields)
-        cm_row.setContentsMargins(0, 0, 0, 0)
-        self.sp_cm_w = QtWidgets.QDoubleSpinBox()
-        self.sp_cm_h = QtWidgets.QDoubleSpinBox()
-        for field, value in ((self.sp_cm_w, 3), (self.sp_cm_h, 4)):
-            field.setRange(0.01, 200)
-            field.setValue(value)
-        self.sp_dpi = QtWidgets.QSpinBox()
-        self.sp_dpi.setRange(72, 600)
-        self.sp_dpi.setValue(300)
-        self.sp_dpi.setSuffix(" DPI")
-        self.sp_dpi.setMinimumWidth(108)
-        cm_row.addWidget(self.sp_cm_w)
-        cm_row.addWidget(QtWidgets.QLabel("×"))
-        cm_row.addWidget(self.sp_cm_h)
-        cm_row.addWidget(self.sp_dpi)
-        self.size_fields.addWidget(cm_fields)
-        self.cb_units = QtWidgets.QComboBox()
-        self.cb_units.addItems(["px", "cm", "mm"])
-        self.cb_units.currentIndexChanged.connect(self._on_size_unit_changed)
-        size_row.addWidget(self.size_fields)
-        size_row.addWidget(self.cb_units)
-        btn_size = QtWidgets.QPushButton("Terapkan ukuran")
-        btn_size.setToolTip("Terapkan ukuran kustom. Pada mode perspektif, ukuran ini berlaku untuk hasil lurus.")
-        btn_size.clicked.connect(self._apply_custom_size)
-        size_row.addWidget(btn_size)
-        reset = QtWidgets.QPushButton("Atur ulang")
-        reset.clicked.connect(self._reset_crop)
-        size_row.addWidget(reset)
-        size_row.addStretch()
-        ct_lay.addLayout(size_row)
-        layout.addWidget(card_top)
-
-        card_cv, cv_lay = _make_card_frame((8, 8, 8, 8), 0)
-        self.canvas = _ImageCropCanvas(_pil_to_qpixmap(self.pil_img))
-        self.perspective_size_override = None
-        self.rect_dpi = self.perspective_dpi = None
-        self.lbl_selection = QtWidgets.QLabel()
-        self.lbl_selection.setObjectName("MutedText")
-        self.lbl_selection.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Preferred)
-        self.cb_mode.currentIndexChanged.connect(self._change_mode)
-        self.canvas.selection_changed.connect(self._sync_selection)
-        cv_lay.addWidget(self.canvas, 1)
-        layout.addWidget(card_cv, 1)
-
-        footer = _make_footer_buttons(self, "Simpan Hasil Crop", self._save, extra_left=[self.lbl_selection])
-        self.btn_save = footer.itemAt(footer.count() - 1).widget()
-        layout.addLayout(footer)
-        self._sync_selection()
-
-    def _apply_custom_size(self):
-        # Retain exact image-space coordinates, independent of preview scaling.
-        dpi = None
-        if self.cb_units.currentIndex() in (1, 2):
-            dpi = self.sp_dpi.value()
-            unit_in_cm = 1.0 if self.cb_units.currentIndex() == 1 else 0.1
-            w = max(1, round(self.sp_cm_w.value() * unit_in_cm * dpi / 2.54))
-            h = max(1, round(self.sp_cm_h.value() * unit_in_cm * dpi / 2.54))
-        else:
-            w, h = self.sp_crop_w.value(), self.sp_crop_h.value()
-        if w > self.pil_img.width or h > self.pil_img.height:
-            QtWidgets.QMessageBox.warning(self, "Ukuran Crop", "Ukuran yang diminta melebihi gambar asli. Coba ukuran atau DPI yang lebih kecil.")
-            return
-        if self.canvas.perspective:
-            self.perspective_dpi = dpi
-            self.perspective_size_override = (w, h)
-            self._sync_selection()
-            return
-        self.cb_ratio.setCurrentIndex(0)
-        self.rect_dpi = dpi
-        self.canvas.fixed_size = True
-        left = (self.pil_img.width - w) // 2
-        top = (self.pil_img.height - h) // 2
-        self.canvas.custom_box = (left, top, left + w, top + h)
-        self.canvas._changed()
-
-    def _on_size_unit_changed(self, index):
-        self.size_fields.setCurrentIndex(0 if index == 0 else 1)
-        if index in (1, 2):
-            unit = "cm" if index == 1 else "mm"
-            self.sp_cm_w.setSuffix(" " + unit)
-            self.sp_cm_h.setSuffix(" " + unit)
-            self.sp_cm_w.setRange(0.01 if index == 1 else 0.1, 200 if index == 1 else 2000)
-            self.sp_cm_h.setRange(0.01 if index == 1 else 0.1, 200 if index == 1 else 2000)
-
-    def _change_mode(self, index):
-        self.cb_ratio.setEnabled(index == 0)
-        self.canvas.set_perspective(index == 1)
-
-    def _reset_crop(self):
-        self.canvas.fixed_size = False
-        self.canvas.custom_box = None
-        self.canvas.quad = []
-        self.perspective_size_override = None
-        self.rect_dpi = self.perspective_dpi = None
-        self.cb_ratio.setCurrentIndex(0)
-        self.canvas.set_perspective(self.cb_mode.currentIndex() == 1)
-
-    def _sync_selection(self):
-        box = self.canvas.get_image_crop_box()
-        if self.canvas.perspective:
-            size = self.perspective_size_override or self.canvas.perspective_size()
-            suffix = " · {0} DPI".format(self.perspective_dpi) if self.perspective_dpi else ""
-            self.lbl_selection.setText("Hasil: {0} × {1} px{2} · Geser empat sudut".format(*size, suffix))
-        elif box:
-            suffix = " · Ukuran terkunci" if self.canvas.fixed_size else ""
-            if self.rect_dpi:
-                suffix += " · {0} DPI".format(self.rect_dpi)
-            self.lbl_selection.setText("Hasil: {0} × {1} px{2}".format(box[2] - box[0], box[3] - box[1], suffix))
-        else:
-            self.lbl_selection.setText("Tarik kotak untuk memilih area.")
-        self.btn_save.setEnabled(self.canvas.perspective or bool(box))
-
-    def _on_ratio(self, idx):
-        ratios = [0.0, 1.0, 16.0 / 9.0, 4.0 / 3.0, 3.0 / 2.0]
-        self.canvas.fixed_size = False
-        self.rect_dpi = None
-        if idx:
-            self.canvas.custom_box = None
-        self.canvas.set_aspect_ratio(ratios[idx])
-        self._sync_selection()
-
-    def _save(self):
-        if self.canvas.perspective:
-            size = self.perspective_size_override or self.canvas.perspective_size()
-            try:
-                cropped = self.canvas.straighten(self.pil_img, size)
-            except ValueError as exc:
-                QtWidgets.QMessageBox.warning(self, "Crop Perspektif", str(exc))
-                return
-            _save_image_output(self, cropped, self.image_path, "_cropped", self.perspective_dpi)
-            return
-        box = self.canvas.get_image_crop_box()
-        if not box:
-            QtWidgets.QMessageBox.warning(self, "Crop", "Tarik area kotak terlebih dahulu pada gambar.")
-            return
-        cropped = self.pil_img.crop(box)
-        _save_image_output(self, cropped, self.image_path, "_cropped", self.rect_dpi)
 
 
 # ---------------------------------------------------------------------------
@@ -784,7 +103,7 @@ class ImageEditDialog(QtWidgets.QDialog):
 
         root = _setup_filee_dialog(
             self,
-            "Filee Classic — Edit Gambar " + os.path.basename(image_path),
+            "Dropora — Edit Gambar " + os.path.basename(image_path),
             "Edit Gambar",
             os.path.basename(image_path) + "  •  {0} × {1} px".format(self.orig_img.width, self.orig_img.height),
         )
@@ -1128,15 +447,50 @@ class ImageEditDialog(QtWidgets.QDialog):
 # ---------------------------------------------------------------------------
 # 3. HIDE / BLUR / PIXELATE CENSOR DIALOG
 # ---------------------------------------------------------------------------
+CENSOR_MOSAIC, CENSOR_BLUR, CENSOR_SOLID = range(3)
+
+
+def censor_region(image, box, mode):
+    """
+    Return the censored pixels for one box. Strength follows the box size: a fixed
+    16 px mosaic or 14 px blur leaves large text on phone photos readable.
+    """
+    region = image.crop(box)
+    short = max(1, min(region.size))
+    if mode == CENSOR_SOLID:
+        return Image.new(region.mode, region.size, (0, 0, 0, 255)[:len(region.getbands())])
+    if mode == CENSOR_MOSAIC:
+        block = max(16, short // 3)
+        cells = (max(1, region.width // block), max(1, region.height // block))
+        # BOX averages every source pixel; NEAREST would copy real pixels through.
+        return region.resize(cells, Image.BOX).resize(region.size, Image.NEAREST)
+    return region.filter(ImageFilter.GaussianBlur(radius=max(14, short // 3)))
+
+
+def _censor_ready(image):
+    """RGB or RGBA working copy that keeps a still-valid color profile."""
+    icc = image.info.get("icc_profile") if image.mode in ("RGB", "RGBA", "P") else None
+    work = image.convert("RGBA" if _has_alpha(image) else "RGB")
+    work.info.pop("icc_profile", None)
+    if icc:
+        work.info["icc_profile"] = icc
+    return work
+
+
 class _HideCanvas(QtWidgets.QWidget):
+    boxes_changed = QtCore.pyqtSignal()
+
     def __init__(self, pixmap, parent=None):
         super(_HideCanvas, self).__init__(parent)
         self.orig_pixmap = pixmap
         self.boxes = []  # list of image-space (x1, y1, x2, y2)
+        self.redo_boxes = []
+        self.patches = {}  # box -> QPixmap of the real censored result
         self.dragging = False
         self.start_pt = QPoint()
         self.cur_rect = QRect()
-        self.setMinimumSize(420, 320)
+        self.setMinimumSize(320, 220)
+        self.setCursor(Qt.CrossCursor)
 
     def _display_rect(self):
         scaled = self.orig_pixmap.size()
@@ -1162,38 +516,52 @@ class _HideCanvas(QtWidgets.QWidget):
             self.dragging = False
             disp = self._display_rect()
             inter = QRect(self.start_pt, event.pos()).normalized().intersected(disp)
+            self.cur_rect = QRect()
             if inter.width() > 4 and inter.height() > 4:
                 sx = self.orig_pixmap.width() / float(disp.width())
                 sy = self.orig_pixmap.height() / float(disp.height())
-                box = (
+                self.boxes.append((
                     int((inter.left() - disp.left()) * sx),
                     int((inter.top() - disp.top()) * sy),
                     int((inter.right() + 1 - disp.left()) * sx),
                     int((inter.bottom() + 1 - disp.top()) * sy),
-                )
-                self.boxes.append(box)
-            self.cur_rect = QRect()
+                ))
+                self.redo_boxes = []
+                self.boxes_changed.emit()
             self.update()
 
     def undo(self):
         if self.boxes:
-            self.boxes.pop()
+            self.redo_boxes.append(self.boxes.pop())
+            self.boxes_changed.emit()
+            self.update()
+
+    def redo(self):
+        if self.redo_boxes:
+            self.boxes.append(self.redo_boxes.pop())
+            self.boxes_changed.emit()
             self.update()
 
     def paintEvent(self, event):
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing, True)
+        p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         p.fillRect(self.rect(), QColor(_active_theme_palette().get("page", "#1B1B19")))
         disp = self._display_rect()
+        paint_checkerboard(p, QtCore.QRectF(disp))
         p.drawPixmap(disp, self.orig_pixmap)
         sx = disp.width() / float(max(1, self.orig_pixmap.width()))
         sy = disp.height() / float(max(1, self.orig_pixmap.height()))
-        p.setPen(QPen(QColor("#EF4444"), 2))
-        p.setBrush(QColor(239, 68, 68, 80))
-        for (x1, y1, x2, y2) in self.boxes:
-            r = QRect(disp.left() + int(x1 * sx), disp.top() + int(y1 * sy), int((x2 - x1) * sx), int((y2 - y1) * sy))
+        p.setPen(QPen(QColor("#EF4444"), 1.5))
+        for box in self.boxes:
+            x1, y1, x2, y2 = box
+            r = QtCore.QRectF(disp.left() + x1 * sx, disp.top() + y1 * sy, (x2 - x1) * sx, (y2 - y1) * sy)
+            patch = self.patches.get(box)
+            if patch is not None:
+                p.drawPixmap(r, patch, QtCore.QRectF(patch.rect()))
+            p.setBrush(Qt.NoBrush)
             p.drawRect(r)
         if not self.cur_rect.isEmpty():
+            p.setBrush(QColor(239, 68, 68, 80))
             p.drawRect(self.cur_rect)
 
 
@@ -1205,63 +573,79 @@ class HideToolDialog(QtWidgets.QDialog):
         self.output_path = None
         self.resize(800, 600)
 
-        self.pil_img = _open_image_safe(image_path)
-        try:
-            self.pil_img = ImageOps.exif_transpose(self.pil_img)
-        except Exception:
-            pass
-        self.pil_img = self.pil_img.convert("RGB")
+        with _open_image_safe(image_path) as source:
+            image = ImageOps.exif_transpose(source)
+            # Keep transparency; dropping it exposed the hidden colors behind it.
+            self.pil_img = _censor_ready(image)
 
         layout = _setup_filee_dialog(
             self,
-            "Filee Classic — Hide / Sensor " + os.path.basename(image_path),
-            "Hide / Blur Area Sensitif",
-            "Tarik kotak pada bagian gambar yang ingin disensor atau diburamkan.",
+            "Dropora — Sensor " + os.path.basename(image_path),
+            "Sensor Gambar",
+            "Tarik kotak pada bagian yang ingin disembunyikan. Pratinjau menampilkan hasil sebenarnya.",
         )
         card_top, ct_lay = _make_card_frame((14, 10, 14, 10), 8)
         top = QtWidgets.QHBoxLayout()
         top.setSpacing(10)
         top.addWidget(QtWidgets.QLabel("Mode Sensor:"))
         self.cb_mode = QtWidgets.QComboBox()
-        self.cb_mode.setFixedWidth(190)
+        self.cb_mode.setMinimumWidth(190)
         self.cb_mode.addItems(["Pixelate (Mozaik)", "Gaussian Blur", "Kotak Hitam (Solid)"])
+        self.cb_mode.currentIndexChanged.connect(self._refresh_patches)
         top.addWidget(self.cb_mode)
-        btn_undo = QtWidgets.QPushButton("Urungkan area")
-        top.addWidget(btn_undo)
+        self.btn_undo = QtWidgets.QPushButton("Urungkan")
+        self.btn_redo = QtWidgets.QPushButton("Ulangi")
+        top.addWidget(self.btn_undo)
+        top.addWidget(self.btn_redo)
         top.addStretch()
         ct_lay.addLayout(top)
+        note = QtWidgets.QLabel("Untuk nomor, sandi, atau data rahasia, pilih Kotak Hitam.")
+        note.setObjectName("MutedText")
+        note.setWordWrap(True)
+        ct_lay.addWidget(note)
         layout.addWidget(card_top)
 
         card_cv, cv_lay = _make_card_frame((8, 8, 8, 8), 0)
         self.canvas = _HideCanvas(_pil_to_qpixmap(self.pil_img))
-        btn_undo.clicked.connect(self.canvas.undo)
+        self.canvas.boxes_changed.connect(self._refresh_patches)
+        self.btn_undo.clicked.connect(self.canvas.undo)
+        self.btn_redo.clicked.connect(self.canvas.redo)
+        QtWidgets.QShortcut(QtGui.QKeySequence("Ctrl+Z"), self).activated.connect(self.canvas.undo)
+        QtWidgets.QShortcut(QtGui.QKeySequence("Ctrl+Y"), self).activated.connect(self.canvas.redo)
         cv_lay.addWidget(self.canvas, 1)
         layout.addWidget(card_cv, 1)
 
-        layout.addLayout(_make_footer_buttons(self, "Simpan Gambar Tersensor", self._save))
+        footer = _make_footer_buttons(self, "Simpan Gambar Tersensor", self._save)
+        self.btn_save = footer.itemAt(footer.count() - 1).widget()
+        layout.addLayout(footer)
+        self._refresh_patches()
+
+    def _clamped(self, box):
+        x1, y1, x2, y2 = box
+        x1, y1 = max(0, x1), max(0, y1)
+        x2, y2 = min(self.pil_img.width, x2), min(self.pil_img.height, y2)
+        return (x1, y1, x2, y2) if x2 > x1 and y2 > y1 else None
+
+    def _refresh_patches(self, *_args):
+        mode = self.cb_mode.currentIndex()
+        self.canvas.patches = {
+            box: _pil_to_qpixmap(censor_region(self.pil_img, self._clamped(box), mode))
+            for box in self.canvas.boxes if self._clamped(box)
+        }
+        self.btn_undo.setEnabled(bool(self.canvas.boxes))
+        self.btn_redo.setEnabled(bool(self.canvas.redo_boxes))
+        self.btn_save.setEnabled(bool(self.canvas.boxes))
+        self.canvas.update()
 
     def _save(self):
         if not self.canvas.boxes:
             QtWidgets.QMessageBox.warning(self, "Hide/Blur", "Buat minimal satu area sensor terlebih dahulu.")
             return
         res = self.pil_img.copy()
-        mode = self.cb_mode.currentIndex()
-        for (x1, y1, x2, y2) in self.canvas.boxes:
-            x1, y1 = max(0, x1), max(0, y1)
-            x2, y2 = min(res.width, x2), min(res.height, y2)
-            if x2 <= x1 or y2 <= y1:
-                continue
-            region = res.crop((x1, y1, x2, y2))
-            if mode == 0:  # Pixelate
-                pw = max(1, (x2 - x1) // 16)
-                ph = max(1, (y2 - y1) // 16)
-                region = region.resize((pw, ph), Image.NEAREST).resize((x2 - x1, y2 - y1), Image.NEAREST)
-            elif mode == 1:  # Blur
-                region = region.filter(ImageFilter.GaussianBlur(radius=14))
-            else:  # Solid Black
-                region = Image.new("RGB", (x2 - x1, y2 - y1), (0, 0, 0))
-            res.paste(region, (x1, y1))
-
+        for box in self.canvas.boxes:
+            box = self._clamped(box)
+            if box:
+                res.paste(censor_region(res, box, self.cb_mode.currentIndex()), box[:2])
         _save_image_output(self, res, self.image_path, "_hidden")
 
 
@@ -1318,7 +702,7 @@ class PdfPageEditorDialog(QtWidgets.QDialog):
 
         layout = _setup_filee_dialog(
             self,
-            "Filee Classic — PDF Page Editor " + os.path.basename(pdf_path),
+            "Dropora — PDF Page Editor " + os.path.basename(pdf_path),
             "Atur & Edit Halaman PDF (Lossless)",
             "Klik halaman untuk melihat pratinjau di samping, lalu atur urutan, putar, duplikat, atau hapus halaman.",
         )
@@ -1494,7 +878,7 @@ class PdfSplitDialog(QtWidgets.QDialog):
         self.resize(920, 640)
         layout = _setup_filee_dialog(
             self,
-            "Filee Classic — Split / Pisah Halaman PDF",
+            "Dropora — Split / Pisah Halaman PDF",
             "Split / Pisah Halaman PDF",
             "{0}  •  {1} halaman  •  Centang halaman yang ingin dipisah/ekstrak dan lihat pratinjaunya di samping.".format(
                 os.path.basename(pdf_path), self.total_pages
@@ -1733,7 +1117,7 @@ class MergeOrderDialog(QtWidgets.QDialog):
 
         layout = _setup_filee_dialog(
             self,
-            "Filee Classic — Atur Urutan Merge",
+            "Dropora — Atur Urutan Gabung",
             "Atur Urutan & Nama Hasil Penggabungan",
             "Susun urutan file, lalu sesuaikan nama hasil (otomatis disarankan dari nama folder) sebelum digabung.",
         )
@@ -1811,7 +1195,7 @@ class ClipCutDialog(QtWidgets.QDialog):
         self.resize(440, 250)
         layout = _setup_filee_dialog(
             self,
-            "Filee Classic — Potong Klip " + os.path.basename(media_path),
+            "Dropora — Potong Klip " + os.path.basename(media_path),
             "Potong Klip (Cut Clip)",
             os.path.basename(media_path),
         )
@@ -1884,7 +1268,7 @@ class BatchRenameDialog(QtWidgets.QDialog):
         self.resize(760, 520)
         self._rename_worker = None
         layout = _setup_filee_dialog(
-            self, "Filee — Ganti Nama", "Ganti Nama",
+            self, "Dropora — Ganti Nama", "Ganti Nama",
             "Atur pola, periksa pratinjau, lalu terapkan dengan pemulihan otomatis.",
         )
         body_scroll = QtWidgets.QScrollArea()
@@ -2095,7 +1479,7 @@ class CustomCompressDialog(QtWidgets.QDialog):
 
         layout = _setup_filee_dialog(
             self,
-            "Filee Classic — Kompres Target Ukuran",
+            "Dropora — Kompres Target Ukuran",
             "Kompres Target Ukuran",
             info_txt,
         )
@@ -2280,7 +1664,7 @@ class CompressionReportDialog(QtWidgets.QDialog):
                 len(self.unmet_items), len(self.reports)
             )
         )
-        lay = _setup_filee_dialog(self, "Filee Classic — Laporan Kompresi", title_t, sub_t)
+        lay = _setup_filee_dialog(self, "Dropora — Laporan Kompresi", title_t, sub_t)
 
         card, c_lay = _make_card_frame((12, 12, 12, 12), 8)
         self.tbl = QtWidgets.QTableWidget(len(self.reports), 5)
@@ -2418,7 +1802,7 @@ class ArchiveDialog(QtWidgets.QDialog):
             cnt_txt = os.path.basename(os.path.normpath(self.files[0]))
         lay = _setup_filee_dialog(
             self,
-            "Filee Classic — Buat Arsip " + self.fmt.upper(),
+            "Dropora — Buat Arsip " + self.fmt.upper(),
             "Buat Arsip " + self.fmt.upper(),
             cnt_txt + "  •  Tekan Enter untuk langsung menjalankan dengan nilai bawaan.",
         )
@@ -2527,7 +1911,7 @@ class ArchiveDialog(QtWidgets.QDialog):
 
         if self.fmt == "zip":
             self.lbl_pw_compat = QtWidgets.QLabel(
-                "Explorer tidak mendukung ZIP AES-256. Gunakan Filee, 7-Zip, atau WinRAR."
+                "Explorer tidak mendukung ZIP AES-256. Gunakan Dropora, 7-Zip, atau WinRAR."
             )
             self.lbl_pw_compat.setObjectName("MutedText")
             self.lbl_pw_compat.setWordWrap(True)
@@ -2665,7 +2049,7 @@ class ArchivePasswordDialog(QtWidgets.QDialog):
         self.resize(450, 220)
         lay = _setup_filee_dialog(
             self,
-            "Filee Classic — Password Arsip",
+            "Dropora — Password Arsip",
             "Arsip Dilindungi Password",
             os.path.basename(archive_path) + "  •  Masukkan password untuk melanjutkan ekstraksi.",
         )
@@ -2710,7 +2094,7 @@ class BatchPreviewDialog(QtWidgets.QDialog):
         self.extra = dict(extra or {})
         self.rows = []
         self.resize(840, 460)
-        root = _setup_filee_dialog(self, "Filee Classic — Pratinjau Batch", "Pratinjau Batch",
+        root = _setup_filee_dialog(self, "Dropora — Pratinjau Batch", "Pratinjau Batch",
                                    "Periksa sumber, lokasi hasil, dan benturan nama sebelum mulai.")
         card, content = _make_card_frame()
         self.table = QtWidgets.QTableWidget(0, 4)
@@ -2824,7 +2208,7 @@ class MultiFileNamingDialog(QtWidgets.QDialog):
         self.files = list(files or [])
         self.cfg = dict(cfg or load_config())
         self.resize(620, 440)
-        lay = _setup_filee_dialog(self, "Filee Classic — " + title, title, subtitle)
+        lay = _setup_filee_dialog(self, "Dropora — " + title, title, subtitle)
         card, c_lay = _make_card_frame((14, 12, 14, 12), 8)
         self.naming = MultiFileOutputNamingWidget(self.files, ext_resolver, self.cfg, default_suffix=default_suffix, parent=self)
         c_lay.addWidget(self.naming)
@@ -2853,7 +2237,7 @@ class SingleOutputDialog(QtWidgets.QDialog):
         self.files = list(files or [])
         self.cfg = dict(cfg or load_config())
         self.resize(520, 260)
-        lay = _setup_filee_dialog(self, "Filee Classic — " + title, title, subtitle)
+        lay = _setup_filee_dialog(self, "Dropora — " + title, title, subtitle)
         card, c_lay = _make_card_frame((14, 12, 14, 12), 8)
         self.out_ctrl = SingleOutputControlWidget(self.files, out_ext, self.cfg, default_suffix=default_suffix, parent=self)
         c_lay.addWidget(self.out_ctrl)
@@ -2891,9 +2275,10 @@ class _AnnotateCanvas(QtWidgets.QWidget):
         self.selected_index = None
         self._move_start = None
         self._undo_stack = []
+        self._redo_stack = []
         self._move_recorded = False
         self.setFocusPolicy(Qt.StrongFocus)
-        self.setMinimumSize(520, 360)
+        self.setMinimumSize(320, 220)
 
     def _fit_rect(self):
         pw, ph = self.orig_pm.width(), self.orig_pm.height()
@@ -2920,13 +2305,21 @@ class _AnnotateCanvas(QtWidgets.QWidget):
         self._undo_stack.append([dict(shape) for shape in self.shapes])
         if len(self._undo_stack) > 30:
             self._undo_stack.pop(0)
+        self._redo_stack = []
 
-    def undo(self):
-        if self._undo_stack:
-            self.shapes = self._undo_stack.pop()
+    def _step_history(self, source, target):
+        if source:
+            target.append([dict(shape) for shape in self.shapes])
+            self.shapes = source.pop()
             self.selected_index = None
             self._move_start = None
             self.update()
+
+    def undo(self):
+        self._step_history(self._undo_stack, self._redo_stack)
+
+    def redo(self):
+        self._step_history(self._redo_stack, self._undo_stack)
 
     def _selected_shape(self):
         if self.selected_index is not None and 0 <= self.selected_index < len(self.shapes):
@@ -3139,16 +2532,18 @@ class _AnnotateCanvas(QtWidgets.QWidget):
 
 class AnnotateToolDialog(QtWidgets.QDialog):
     """Editor anotasi gambar ringan (Panah, Kotak, Lingkaran, Coret, Teks)."""
-    def __init__(self, image_path, parent=None):
+    def __init__(self, image_path, parent=None, cfg=None):
         super(AnnotateToolDialog, self).__init__(parent)
         self.image_path = image_path
+        self.cfg = cfg if cfg is not None else load_config()
+        self._icc_profile = None
         project = image_path.lower().endswith(".filee-anotasi")
         self.output_path = ""
         self.resize(860, 640)
 
         lay = _setup_filee_dialog(
             self,
-            "Filee Classic — Annotate " + os.path.basename(image_path),
+            "Dropora — Annotate " + os.path.basename(image_path),
             "Annotate — Coret & Tandai Gambar",
             "Pilih objek untuk memindahkannya, atau klik dua kali pada teks untuk mengedit. Simpan proyek agar bisa dilanjutkan nanti.",
         )
@@ -3198,12 +2593,16 @@ class AnnotateToolDialog(QtWidgets.QDialog):
         actions.addWidget(QtWidgets.QLabel("Ukuran:"))
         actions.addWidget(size)
         btn_undo = QtWidgets.QPushButton("Urungkan")
+        btn_undo.setToolTip("Ctrl+Z")
+        btn_redo = QtWidgets.QPushButton("Ulangi")
+        btn_redo.setToolTip("Ctrl+Y")
         btn_edit = QtWidgets.QPushButton("Edit teks")
         btn_delete = QtWidgets.QPushButton("Hapus")
         actions.addStretch()
         actions.addWidget(btn_edit)
         actions.addWidget(btn_delete)
         actions.addWidget(btn_undo)
+        actions.addWidget(btn_redo)
         cb_lay.addLayout(actions)
         lay.addWidget(card_bar)
 
@@ -3211,10 +2610,15 @@ class AnnotateToolDialog(QtWidgets.QDialog):
         pm = QPixmap()
         if not project:
             with _open_image_safe(image_path) as source:
+                if source.mode in ("RGB", "RGBA", "P"):
+                    self._icc_profile = source.info.get("icc_profile")
                 pm = _pil_to_qpixmap(ImageOps.exif_transpose(source))
         self.canvas = _AnnotateCanvas(pm)
         size.valueChanged.connect(self.canvas.set_pen_width)
         btn_undo.clicked.connect(self.canvas.undo)
+        btn_redo.clicked.connect(self.canvas.redo)
+        QtWidgets.QShortcut(QtGui.QKeySequence("Ctrl+Z"), self).activated.connect(self.canvas.undo)
+        QtWidgets.QShortcut(QtGui.QKeySequence("Ctrl+Y"), self).activated.connect(self.canvas.redo)
         btn_edit.clicked.connect(self.canvas.edit_selected)
         btn_delete.clicked.connect(self.canvas.delete_selected)
         cv_lay.addWidget(self.canvas, 1)
@@ -3307,15 +2711,17 @@ class AnnotateToolDialog(QtWidgets.QDialog):
         self.canvas.selected_index = None
         self.canvas._move_start = None
         self.canvas._undo_stack.clear()
+        self.canvas._redo_stack.clear()
+        self._icc_profile = None
         self.canvas.update()
         name = os.path.basename(str(payload.get("name", ""))) or "Anotasi.png"
         self.image_path = os.path.join(os.path.dirname(path), name)
-        self.setWindowTitle("Filee Classic — Anotasi " + name)
+        self.setWindowTitle("Dropora — Anotasi " + name)
 
     def _save_project(self):
         default = os.path.splitext(self.image_path)[0] + ".filee-anotasi"
         path, _ = QtWidgets.QFileDialog.getSaveFileName(
-            self, "Simpan Proyek Anotasi", default, "Proyek Anotasi Filee (*.filee-anotasi)")
+            self, "Simpan Proyek Anotasi", default, "Proyek Anotasi Dropora (*.filee-anotasi)")
         if path:
             if not path.lower().endswith(".filee-anotasi"):
                 path += ".filee-anotasi"
@@ -3328,7 +2734,7 @@ class AnnotateToolDialog(QtWidgets.QDialog):
 
     def _open_project(self):
         path, _ = QtWidgets.QFileDialog.getOpenFileName(
-            self, "Buka Proyek Anotasi", os.path.dirname(self.image_path), "Proyek Anotasi Filee (*.filee-anotasi)")
+            self, "Buka Proyek Anotasi", os.path.dirname(self.image_path), "Proyek Anotasi Dropora (*.filee-anotasi)")
         if not path:
             return
         if self.canvas.shapes and QtWidgets.QMessageBox.question(
@@ -3342,15 +2748,11 @@ class AnnotateToolDialog(QtWidgets.QDialog):
             QtWidgets.QMessageBox.warning(self, "Buka Proyek", "Proyek tidak dapat dibuka.\n" + str(exc))
 
     def _save_and_accept(self):
-        stem, ext = os.path.splitext(self.image_path)
-        out_ext = ext if ext.lower() in (".png", ".jpg", ".jpeg") else ".png"
-        out_p = get_unique_output_path(os.path.dirname(self.image_path), os.path.basename(stem) + "_annotated", out_ext, False)
-        final_pm = self.canvas.render_final_pixmap()
-        if not final_pm.save(out_p):
-            QtWidgets.QMessageBox.warning(self, "Simpan Anotasi", "Gagal menyimpan gambar. Periksa folder tujuan.")
-            return
-        self.output_path = out_p
-        self.accept()
+        # Same quality, color profile and output folder rules as every other image tool.
+        image = _qpixmap_to_pil(self.canvas.render_final_pixmap())
+        if self._icc_profile:
+            image.info["icc_profile"] = self._icc_profile
+        _save_image_output(self, image, self.image_path, "_annotated")
 
 
 # ---------------------------------------------------------------------------
@@ -3359,6 +2761,8 @@ class AnnotateToolDialog(QtWidgets.QDialog):
 class FileeConnectDialog(QtWidgets.QDialog):
     """Berbagi file ke HP / PC lain di Wi-Fi lokal menggunakan QR Code dengan token sesi & PIN opsional."""
     AUTO_TIMEOUT_SEC = 900  # 15 minutes idle auto-stop
+    PIN_MAX_ATTEMPTS = 5
+    PIN_LOCK_SEC = 60
 
     def __init__(self, files, parent=None):
         super(FileeConnectDialog, self).__init__(parent)
@@ -3372,8 +2776,8 @@ class FileeConnectDialog(QtWidgets.QDialog):
 
         lay = _setup_filee_dialog(
             self,
-            "Filee Classic — Filee Connect QR",
-            "Filee Connect (QR Wi-Fi Lokal)",
+            "Dropora — Dropora Connect QR",
+            "Dropora Connect (QR Wi-Fi Lokal)",
             "Dilindungi token sesi acak & auto-stop 15 menit. Scan QR dari perangkat di jaringan Wi-Fi yang sama.",
         )
         card_qr, qr_lay = _make_card_frame((18, 16, 18, 16), 10)
@@ -3515,7 +2919,8 @@ class FileeConnectDialog(QtWidgets.QDialog):
         import threading
         import time
         import urllib.parse
-        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from http.cookies import SimpleCookie
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
         dlg_ref = self
         shared = list(self.files)
@@ -3524,16 +2929,29 @@ class FileeConnectDialog(QtWidgets.QDialog):
         self._lan_ip = self._get_lan_ip()
         bind_host = "0.0.0.0" if self._bind_all else self._lan_ip
 
+        cookie_key = secrets.token_bytes(32)
+        pin_failures = {}  # client address -> [wrong attempts, locked until]
+        pin_lock = threading.Lock()
+
+        class _Server(ThreadingHTTPServer):
+            # One slow phone must not block the others.
+            daemon_threads = True
+
         class _Handler(BaseHTTPRequestHandler):
+            timeout = 30
+
             def log_message(self, format, *args):
                 return
 
-            def _send_html(self, code, body_str):
+            def _send_html(self, code, body_str, headers=()):
                 raw = body_str.encode("utf-8")
                 self.send_response(code)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Cache-Control", "no-store")
+                self.send_header("Referrer-Policy", "no-referrer")
                 self.send_header("Content-Length", str(len(raw)))
+                for name, value in headers:
+                    self.send_header(name, value)
                 self.end_headers()
                 self.wfile.write(raw)
 
@@ -3547,14 +2965,87 @@ class FileeConnectDialog(QtWidgets.QDialog):
                     return rest or "/"
                 return None
 
+            def _pin_cookie(self):
+                # Bound to the token and PIN, so changing either one signs everybody out.
+                message = (dlg_ref._session_token + "|" + dlg_ref._pin_code).encode("utf-8")
+                return hmac.new(cookie_key, message, "sha256").hexdigest()
+
+            def _lock_seconds(self):
+                with pin_lock:
+                    entry = pin_failures.get(self.client_address[0])
+                    return max(0, int(entry[1] - time.time() + 0.999)) if entry else 0
+
+            def _pin_matches(self, got_pin):
+                """Compare one PIN attempt; five wrong attempts lock the client for a minute."""
+                client = self.client_address[0]
+                with pin_lock:
+                    entry = pin_failures.setdefault(client, [0, 0.0])
+                    if entry[1] > time.time():
+                        return False
+                    if hmac.compare_digest(got_pin.encode("utf-8"), dlg_ref._pin_code.encode("utf-8")):
+                        pin_failures.pop(client, None)
+                        return True
+                    entry[0] += 1
+                    if entry[0] >= dlg_ref.PIN_MAX_ATTEMPTS:
+                        entry[0], entry[1] = 0, time.time() + dlg_ref.PIN_LOCK_SEC
+                    return False
+
             def _check_pin(self, query_dict):
-                req_pin = dlg_ref._pin_code
-                if not req_pin:
+                if not dlg_ref._pin_code:
+                    return True
+                jar = SimpleCookie()
+                try:
+                    jar.load(self.headers.get("Cookie", "") or "")
+                except Exception:
+                    jar = SimpleCookie()
+                if "filee_pin" in jar and hmac.compare_digest(
+                        jar["filee_pin"].value.encode("utf-8"), self._pin_cookie().encode("utf-8")):
                     return True
                 got_pin = (query_dict.get("pin", [""])[0] or "").strip()
                 if not got_pin:
                     got_pin = str(self.headers.get("X-Filee-Pin", "") or "").strip()
-                return bool(got_pin) and hmac.compare_digest(got_pin.encode("utf-8"), req_pin.encode("utf-8"))
+                return bool(got_pin) and self._pin_matches(got_pin)
+
+            def do_POST(self):
+                sub = self._check_token(urllib.parse.urlparse(self.path).path)
+                try:
+                    length = int(self.headers.get("Content-Length", "0") or 0)
+                except ValueError:
+                    length = -1
+                if sub != "/" or not 0 <= length <= 1024:
+                    self.close_connection = True
+                    self.send_error(403)
+                    return
+                form = urllib.parse.parse_qs(self.rfile.read(length).decode("utf-8", "ignore"))
+                pin = (form.get("pin", [""])[0] or "").strip()
+                home = "/s/{0}/".format(dlg_ref._session_token)
+                if not dlg_ref._pin_code or (pin and self._pin_matches(pin)):
+                    self._send_html(303, "", [
+                        ("Location", home),
+                        ("Set-Cookie", "filee_pin={0}; Path={1}; HttpOnly; SameSite=Strict".format(
+                            self._pin_cookie(), home))])
+                    return
+                self._send_pin_form(True)
+
+            def _send_pin_form(self, wrong):
+                wait = self._lock_seconds()
+                message = ""
+                if wait:
+                    message = "<p style='color:#F09595'>Terlalu banyak percobaan. Tunggu {0} detik.</p>".format(wait)
+                elif wrong:
+                    message = "<p style='color:#F09595'>PIN salah, coba lagi.</p>"
+                self._send_html(
+                    429 if wait else (403 if wrong else 200),
+                    "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
+                    "<title>Dropora Connect — PIN</title></head>"
+                    "<body style='font-family:Segoe UI,sans-serif;padding:24px;background:#1B1B19;color:#F1EFE8'>"
+                    "<h2>Dropora — Masukkan PIN</h2>{0}"
+                    "<form method='POST' action='/s/{1}/'>"
+                    "<input name='pin' type='password' inputmode='numeric' autocomplete='off' aria-label='PIN' autofocus "
+                    "style='padding:10px;border-radius:8px;border:1px solid #454542;background:#262624;color:#F1EFE8'>"
+                    "<button type='submit' style='margin-left:8px;padding:10px 16px;border:none;border-radius:8px;"
+                    "background:#5F59A6;color:#fff;font-weight:bold'>Buka</button></form></body></html>".format(
+                        message, _html.escape(dlg_ref._session_token)))
 
             def do_GET(self):
                 parsed = urllib.parse.urlparse(self.path)
@@ -3577,22 +3068,7 @@ class FileeConnectDialog(QtWidgets.QDialog):
                             "<h3>403 — PIN Diperlukan</h3><p>Masukkan PIN yang benar untuk mengunduh file.</p></body></html>",
                         )
                         return
-                    pin_err = "<p style='color:#F09595'>PIN salah, coba lagi.</p>" if "pin" in qdict else ""
-                    form_action = "/s/{0}/".format(_html.escape(dlg_ref._session_token))
-                    self._send_html(
-                        403 if "pin" in qdict else 200,
-                        "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
-                        "<title>Filee Connect — PIN</title></head>"
-                        "<body style='font-family:Segoe UI,sans-serif;padding:24px;background:#1B1B19;color:#F1EFE8'>"
-                        "<h2>Filee Classic — Masukkan PIN</h2>{err}"
-                        "<form method='GET' action='{act}'>"
-                        "<input name='pin' type='password' placeholder='Masukkan PIN' autofocus "
-                        "style='padding:10px;border-radius:8px;border:1px solid #454542;background:#262624;color:#F1EFE8'>"
-                        "<button type='submit' style='margin-left:8px;padding:10px 16px;border:none;border-radius:8px;"
-                        "background:#7F77DD;color:#fff;font-weight:bold'>Buka</button></form></body></html>".format(
-                            err=pin_err, act=form_action
-                        ),
-                    )
+                    self._send_pin_form("pin" in qdict)
                     return
 
                 dlg_ref._last_activity = time.time()
@@ -3643,7 +3119,6 @@ class FileeConnectDialog(QtWidgets.QDialog):
                     self.send_error(404)
                     return
 
-                pin_qs = ("?pin=" + urllib.parse.quote(req_pin)) if req_pin else ""
                 rows = []
                 for i, p in enumerate(shared):
                     nm = _html.escape(os.path.basename(p))
@@ -3651,23 +3126,23 @@ class FileeConnectDialog(QtWidgets.QDialog):
                         sz = os.path.getsize(p) / 1024.0
                     except OSError:
                         continue
-                    dl_url = "/s/{0}/dl/{1}{2}".format(_html.escape(dlg_ref._session_token), i, pin_qs)
+                    dl_url = "/s/{0}/dl/{1}".format(_html.escape(dlg_ref._session_token), i)
                     rows.append(
                         '<li style="margin:10px 0"><a href="{0}" style="display:block;padding:13px 16px;'
-                        'background:#7F77DD;color:#fff;text-decoration:none;border-radius:10px;font-weight:bold">'
+                        'background:#5F59A6;color:#fff;text-decoration:none;border-radius:10px;font-weight:bold">'
                         'Unduh {1} ({2:.1f} KB)</a></li>'.format(dl_url, nm, sz)
                     )
                 page = (
                     "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
-                    "<title>Filee Connect</title></head><body style='font-family:Segoe UI,sans-serif;padding:24px;background:#1B1B19;color:#F1EFE8'>"
-                    "<h2>Filee Classic — Connect</h2><ul style='list-style:none;padding:0'>{0}</ul></body></html>"
+                    "<title>Dropora Connect</title></head><body style='font-family:Segoe UI,sans-serif;padding:24px;background:#1B1B19;color:#F1EFE8'>"
+                    "<h2>Dropora — Connect</h2><ul style='list-style:none;padding:0'>{0}</ul></body></html>"
                 ).format("".join(rows) if rows else "<li>Tidak ada file yang masih tersedia.</li>")
                 self._send_html(200, page)
 
         try:
-            self.server = HTTPServer((bind_host, 0), _Handler)
+            self.server = _Server((bind_host, 0), _Handler)
         except Exception:
-            self.server = HTTPServer(("127.0.0.1", 0), _Handler)
+            self.server = _Server(("127.0.0.1", 0), _Handler)
             self._lan_ip = "127.0.0.1"
 
         self._refresh_url_and_qr()
@@ -3713,7 +3188,7 @@ class PresetEditorDialog(QtWidgets.QDialog):
 
         lay = _setup_filee_dialog(
             self,
-            "Filee Classic — Preset Editor",
+            "Dropora — Preset Editor",
             "Preset Editor Donut Menu",
             "Centang aksi yang ingin ditampilkan pada Donut Menu. Gunakan kotak pencarian untuk memfilter cepat.",
         )
@@ -3773,14 +3248,14 @@ class PdfPasswordDialog(QtWidgets.QDialog):
         if self.mode == "protect":
             lay = _setup_filee_dialog(
                 self,
-                "Filee Classic — Kunci PDF (AES-256)",
+                "Dropora — Kunci PDF (AES-256)",
                 "Kunci PDF dengan Password",
                 info + "  •  Enkripsi AES-256 Lossless tanpa menurunkan kualitas.",
             )
         else:
             lay = _setup_filee_dialog(
                 self,
-                "Filee Classic — Buka Password PDF",
+                "Dropora — Buka Password PDF",
                 "Buka Password PDF (Unlock)",
                 info + "  •  Masukkan password untuk menyimpan salinan PDF tanpa kunci.",
             )
@@ -3864,7 +3339,7 @@ class WatermarkDialog(QtWidgets.QDialog):
 
         lay = _setup_filee_dialog(
             self,
-            "Filee Classic — Watermark " + kind_lbl,
+            "Dropora — Watermark " + kind_lbl,
             "Tambah Watermark Teks",
             info + "  •  Mode " + kind_lbl,
         )
@@ -3896,7 +3371,7 @@ class WatermarkDialog(QtWidgets.QDialog):
         for cname, chex in [
             ("Abu-abu", "#808080"),
             ("Merah", "#EF4444"),
-            ("Ungu Filee", "#7F77DD"),
+            ("Ungu Dropora", "#7F77DD"),
             ("Hitam", "#111111"),
             ("Putih", "#FFFFFF"),
         ]:
@@ -3972,7 +3447,7 @@ class PdfPageNumbersDialog(QtWidgets.QDialog):
 
         lay = _setup_filee_dialog(
             self,
-            "Filee Classic — Nomor Halaman PDF",
+            "Dropora — Nomor Halaman PDF",
             "Beri Nomor Halaman PDF",
             info + "  •  Nomor halaman vektor rapi tanpa menurunkan kualitas PDF.",
         )
@@ -4050,7 +3525,7 @@ class PdfCropDialog(QtWidgets.QDialog):
 
         lay = _setup_filee_dialog(
             self,
-            "Filee Classic — Crop PDF " + os.path.basename(pdf_path),
+            "Dropora — Crop PDF " + os.path.basename(pdf_path),
             "Crop / Potong Margin PDF (Lossless)",
             "Tarik kotak pada pratinjau halaman PDF untuk menentukan area yang dipertahankan.",
         )

@@ -1,0 +1,103 @@
+{
+  "name": "Royal Purple",
+  "label": {
+    "id": [
+      "Royal Purple",
+      "Ungu kerajaan"
+    ],
+    "en": [
+      "Royal Purple",
+      "Regal purple"
+    ]
+  },
+  "group": "elegant",
+  "order": 32,
+  "dark": {
+    "page": "#130D22",
+    "surface": "#1F1736",
+    "surfaceAlt": "#2C214B",
+    "hover": "#3E345B",
+    "border": "#4E3D7E",
+    "accent": "#C79BFF",
+    "text": "#F7F2FF",
+    "textSecondary": "#BFB0DD",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#4B396A",
+    "accentFaint": "#33274E",
+    "glass": {
+      "panel": "#2A2340",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#5B21B6",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#B8860B",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#3B1A78",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#F4EFFC",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#EAE1F8",
+    "hover": "#D8CEE7",
+    "border": "#CDBCE8",
+    "accent": "#5B21B6",
+    "text": "#1E1236",
+    "textSecondary": "#574877",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#E6DEF4",
+    "accentFaint": "#F5F2FB",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#D3BBFF",
+          0.06,
+          0.04,
+          0.62,
+          0.6050000000000001
+        ],
+        [
+          "#F6E3AE",
+          0.96,
+          0.1,
+          0.56,
+          0.5060000000000001
+        ],
+        [
+          "#E3CCFF",
+          0.74,
+          1.02,
+          0.6,
+          0.462
+        ]
+      ]
+    }
+  },
+  "motion": {
+    "effect": "sparkles",
+    "transition": "rise"
+  }
+}

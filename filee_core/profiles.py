@@ -10,6 +10,8 @@ import os
 
 from .i18n import ui_text
 
+from .features import ai_usable
+
 STD_IMAGE_EXTS = {
     ".jpg", ".jpeg", ".png", ".webp", ".bmp", ".ico", ".tif", ".tiff",
     ".gif", ".tga", ".ppm", ".pgm", ".pbm", ".pcx", ".dds", ".qoi", ".avif", ".icns",
@@ -45,21 +47,31 @@ ARCHIVE_EXTS = {
     ".xz", ".txz", ".cbz", ".dmg", ".iso", ".001", ".z01", ".r00",
 }
 
+from .extra_actions import BOOK_EXTS, MAIL_EXTS, PANDOC_READERS, POSTSCRIPT_EXTS
+
 ALL_IMAGE_EXTS = STD_IMAGE_EXTS | HEIC_EXTS | PSD_EXTS
+
+
+_CHAPTER_ICONS = {
+    "chap_convert": "convert",
+    "chap_compress": "compress",
+    "chap_archive": "archive",
+    "chap_extract": "extract",
+    "chap_edit": "annotate",
+    "chap_tools": "tools",
+    "chap_file_tools": "files",
+    "chap_pdf_tools": "pdf",
+    "chap_pdf_merge": "merge",
+    "chap_combine": "merge",
+    "chap_ocr": "scan",
+    "chap_pdf_more": "zap",
+    "chap_pandoc": "convert",
+}
 
 
 def _chap(cid, label, color, children, sub=None, icon=None):
     if icon is None:
-        if "pdf" in cid:
-            icon = "pdf"
-        elif "edit" in cid:
-            icon = "edit"
-        elif "compress" in cid or "archive" in cid or "extract" in cid:
-            icon = "archive"
-        elif "tools" in cid:
-            icon = "sliders"
-        else:
-            icon = "zap"
+        icon = _CHAPTER_ICONS.get(cid, "zap")
     return {
         "id": cid,
         "label": label,
@@ -69,6 +81,20 @@ def _chap(cid, label, color, children, sub=None, icon=None):
         "is_chapter": True,
         "children": children,
     }
+
+
+_PANDOC_WRITERS = (("doc_docx", "DOCX", "Word", ".docx"), ("doc_odt", "ODT", "OpenDocument", ".odt"),
+                   ("doc_epub", "EPUB", "E-book", ".epub"), ("doc_html", "HTML", "Web", ".html"),
+                   ("doc_tex", "LaTeX", ".tex", ".tex"), ("doc_md", "Markdown", ".md", ".md"))
+
+
+def _pandoc_chapter(exts):
+    """[chapter] with what Pandoc makes of these files, or [] when it cannot read them all."""
+    if not exts.issubset(PANDOC_READERS):
+        return []
+    return [_chap("chap_pandoc", "Format Lain", "#B4BEFE", [
+        {"id": action, "label": label, "sub": sub, "color": "#B4BEFE"}
+        for action, label, sub, own in _PANDOC_WRITERS if exts != {own}])]
 
 
 def _archive_chapter(include_tar=False):
@@ -97,6 +123,8 @@ ALL_PRESET_ACTIONS = [
     ("pdf_to_md", "PDF -> Markdown", "PDF"),
     ("pdf_to_txt", "PDF -> TXT", "PDF"),
     ("pdf_to_cbz", "PDF -> CBZ", "PDF"),
+    ("pdf_ocr", "Scan -> PDF bisa dicari", "PDF Tools"),
+    ("pdf_ocr_txt", "Scan -> TXT", "PDF Tools"),
     ("pdf_extract_images", "Ekstrak Gambar Tertanam PDF", "PDF Tools"),
     ("pdf_long_image", "PDF -> Long PNG", "PDF"),
     ("tool_pdf_pages", "PDF Page Editor", "PDF Tools"),
@@ -124,6 +152,8 @@ ALL_PRESET_ACTIONS = [
     ("img_icns", "Gambar -> ICNS", "Gambar"),
     ("img_pdf", "Gambar -> PDF", "Gambar"),
     ("img_trace_svg", "Gambar -> Trace SVG", "Gambar"),
+    ("img_ocr_txt", "Teks di gambar -> TXT", "Gambar"),
+    ("img_ocr_pdf", "Gambar -> PDF bisa dicari", "Gambar"),
     ("img_merge_pdf_order", "Merge Gambar -> PDF", "Gambar"),
     ("img_merge_jpg", "Merge Gambar -> JPG", "Gambar"),
     ("img_merge_vertical", "Gabung Gambar Vertikal", "Gambar"),
@@ -139,6 +169,7 @@ ALL_PRESET_ACTIONS = [
     ("img_annotate", "Annotate / Coret Gambar", "Edit Gambar"),
     ("tool_image_edit", "Edit Gambar (Resize/Filter)", "Edit Gambar"),
     ("tool_hide", "Hide / Blur Area Sensitif", "Edit Gambar"),
+    ("tool_shift_dates", "Geser Tanggal Foto", "Edit Gambar"),
     ("img_watermark", "Watermark Teks Gambar (HQ)", "Edit Gambar"),
     ("img_grayscale", "Grayscale (Hitam Putih)", "Edit Gambar"),
     ("img_half_size", "Perkecil 50%", "Edit Gambar"),
@@ -209,13 +240,32 @@ ALL_PRESET_ACTIONS = [
     ("rar_pack", "Kompres RAR", "Arsip"),
     ("tar_gz_pack", "Kompres TAR.GZ", "Arsip"),
     ("tar_pack", "Kompres TAR", "Arsip"),
-    ("filee_connect", "Filee Connect (Kirim QR Wi-Fi)", "Arsip"),
+    ("filee_connect", "Dropora Connect (Kirim QR Wi-Fi)", "Arsip"),
     ("batch_rename", "Ganti Nama Batch (Pratinjau Aman)", "Tools"),
+    ("tool_metadata", "Lihat dan Edit Metadata", "Tools"),
+    ("tool_pdf_sign", "Tanda Tangani PDF", "PDF Tools"), ("pdf_clean", "Bersihkan Data Pribadi PDF", "PDF Tools"),
+    ("pdf_clean_scan", "Rapikan Hasil Scan", "PDF Tools"), ("pdf_raster", "PDF Jadi Gambar", "PDF Tools"),
+    ("pdf_2up", "2 Halaman per Lembar", "PDF Tools"), ("pdf_4up", "4 Halaman per Lembar", "PDF Tools"),
+    ("pdf_to_pdfa", "PDF ke PDF/A", "PDF Tools"), ("pdf_to_eps", "PDF ke EPS", "PDF Tools"),
+    ("img_remove_bg", "Hapus Latar (AI)", "Gambar"), ("img_white_bg", "Latar Putih (AI)", "Gambar"),
+    ("img_hide_private", "Tutup Email dan Nomor", "Gambar"),
+    ("book_pdf", "E-book ke PDF", "Dokumen"), ("book_txt", "E-book ke TXT", "Dokumen"),
+    ("mail_pdf", "Email ke PDF", "Dokumen"), ("mail_html", "Email ke HTML", "Dokumen"),
+    ("mail_txt", "Email ke TXT", "Dokumen"), ("mail_files", "Ambil Lampiran Email", "Dokumen"),
+    ("ps_pdf", "EPS ke PDF", "Gambar"), ("ps_png", "EPS ke PNG", "Gambar"),
+    ("doc_docx", "Dokumen ke Word (Pandoc)", "Dokumen"), ("doc_odt", "Dokumen ke ODT (Pandoc)", "Dokumen"),
+    ("doc_epub", "Dokumen ke EPUB", "Dokumen"), ("doc_html", "Dokumen ke HTML (Pandoc)", "Dokumen"),
+    ("doc_tex", "Dokumen ke LaTeX", "Dokumen"), ("doc_md", "Dokumen ke Markdown (Pandoc)", "Dokumen"),
     ("file_sha256", "Buat Checksum SHA-256", "Tools"),
 ]
 
 # Keep user-facing donut labels short and use one Indonesian verb per action.
 _ACTION_LABELS = {
+    "tool_metadata": "Edit Metadata", "tool_pdf_sign": "Tanda Tangan PDF", "pdf_clean": "Bersihkan PDF",
+    "pdf_clean_scan": "Rapikan Scan", "pdf_raster": "PDF Jadi Gambar", "pdf_2up": "2 per Lembar",
+    "pdf_4up": "4 per Lembar", "img_remove_bg": "Hapus Latar", "img_white_bg": "Latar Putih",
+    "img_hide_private": "Tutup Data", "mail_files": "Lampiran Email", "doc_docx": "Dokumen ke Word",
+    "doc_odt": "Dokumen ke ODT", "doc_html": "Dokumen ke Web", "doc_md": "Dokumen ke MD",
     "pdf_to_png": "PDF ke PNG", "pdf_to_jpg": "PDF ke JPG", "pdf_to_webp": "PDF ke WEBP",
     "pdf_to_tiff": "PDF ke TIFF", "pdf_to_docx": "PDF ke DOCX", "pdf_to_xlsx": "PDF ke XLSX",
     "pdf_to_pptx": "PDF ke PPTX", "pdf_to_html": "PDF ke HTML", "pdf_to_md": "PDF ke Markdown",
@@ -228,6 +278,8 @@ _ACTION_LABELS = {
     "img_png": "Gambar ke PNG", "img_jpg": "Gambar ke JPG", "img_webp": "Gambar ke WEBP",
     "img_gif": "Gambar ke GIF", "img_tiff": "Gambar ke TIFF", "img_bmp": "Gambar ke BMP",
     "img_ico": "Gambar ke ICO", "img_icns": "Gambar ke ICNS", "img_pdf": "Gambar ke PDF",
+    "pdf_ocr": "PDF Bisa Dicari", "pdf_ocr_txt": "Scan ke Teks",
+    "img_ocr_txt": "Gambar ke Teks", "img_ocr_pdf": "PDF Bisa Dicari",
     "img_trace_svg": "Lacak ke SVG", "img_merge_pdf_order": "Gabung ke PDF", "img_merge_jpg": "Gabung ke JPG",
     "img_merge_vertical": "Gabung Vertikal", "svg_png": "SVG ke PNG", "svg_jpg": "SVG ke JPG",
     "svg_webp": "SVG ke WEBP", "svg_pdf": "SVG ke PDF", "svg_ico": "SVG ke ICO",
@@ -261,6 +313,7 @@ _ACTION_LABELS = {
 }
 
 _CATEGORY_LABELS = {
+    "Books": "E-book", "Mail": "Email", "PostScript": "EPS",
     "PDF Tools": "PDF", "Tools": "Alat", "Images": "Gambar", "Vector": "Vektor",
     "Spreadsheets": "Data", "Presentations": "Presentasi", "Documents": "Dokumen",
     "Subtitles": "Subtitle", "Text": "Teks", "Video": "Video", "Audio": "Audio",
@@ -300,7 +353,7 @@ _SHORT_SUBS = {
     "B&W": "Monokrom", "Compact": "Ringkas", "UTF-8": "UTF-8", "Tab": "Tab",
     "Data": "Data", "Table": "Tabel", "LibreOff": "LibreOffice", "RichText": "Teks Kaya",
     "Pretty": "Rapi", "Minify": "Ringkas", "Tree": "Struktur", "Document": "Dokumen", "Vector": "Vektor",
-    "Styled": "Bergaya", "Script": "Naskah", "Lyrics": "Lirik", "Trim": "Potong", "CRF 28": "Kecil",
+    "Styled": "Bergaya", "Script": "Naskah", "Lyrics": "Lirik", "Trim": "Pangkas", "CRF 28": "Kecil",
     "No Audio": "Tanpa Audio", "Concat": "Gabung", "HQ CRF18": "Kualitas Tinggi", "HQ": "Tinggi",
     "PaletteHQ": "Kualitas Tinggi", "320k": "320k", "Audio Copy": "Salin Audio", "320k HQ": "320k",
     "320k AAC": "320k", "Vorbis HQ": "Tinggi", "192k": "192k", "Unpack": "Ekstrak",
@@ -329,10 +382,20 @@ ALL_PRESET_ACTIONS = [
 ]
 
 
+_SOURCE_NAMES_EN = {"Gambar": "Image", "Dokumen": "Document", "Halaman": "Page", "Lacak": "Trace", "Gabung": "Merge"}
+
+
 def preset_actions_for_language(language="id"):
     """Return localized display labels while retaining stable action IDs."""
-    return [(action_id, ui_text(label, language), category)
-            for action_id, label, category in ALL_PRESET_ACTIONS]
+    result = []
+    for action_id, label, category in ALL_PRESET_ACTIONS:
+        text = ui_text(label, language)
+        if language == "en" and text == label and " ke " in label:
+            # "Dokumen ke DOCX": translate what comes before; the format name stays.
+            source, target = label.split(" ke ", 1)
+            text = "{0} to {1}".format(_SOURCE_NAMES_EN.get(source, source), target)
+        result.append((action_id, text, category))
+    return result
 
 
 def _filter_chapters(cat, chapters, disabled_actions):
@@ -350,7 +413,9 @@ def _filter_chapters(cat, chapters, disabled_actions):
     return (cat, out)
 
 
-def classify_files_chapters(paths, disabled_actions=None, assume_exists=False, language="id"):
+def classify_files_chapters(paths, disabled_actions=None, assume_exists=False, language="id", order=None,
+                            raw_kind=False):
+    """(type label, chapters). ``order`` is the user's arrangement; ``raw_kind`` returns its storage key."""
     paths = list(paths or [])
     cat, chapters = _classify_files_chapters_raw(paths, assume_exists=assume_exists)
     if cat != "Empty":
@@ -360,10 +425,19 @@ def classify_files_chapters(paths, disabled_actions=None, assume_exists=False, l
         has_folders = (any(str(path).endswith(("/", "\\")) for path in paths) if assume_exists
                        else any(os.path.isdir(path) for path in paths))
         if not has_folders:
+            if cat in ("Images", "PDF", "Video", "Audio"):
+                tools.append({"id": "tool_metadata", "label": "Metadata", "sub": "Lihat & edit", "color": "#CBA6F7"})
             tools.append({"id": "file_sha256", "label": "SHA-256", "sub": "Cek Integritas", "color": "#94E2D5"})
         chapters.append(_chap("chap_file_tools", "Kelola File", "#89B4FA", tools))
-    cat, chapters = _filter_chapters(cat, chapters, disabled_actions)
-    return _clean_action_text(cat, chapters, language)
+    if not ai_usable():
+        # Too little memory for the AI model; setup leaves it out as well.
+        disabled_actions = set(disabled_actions or ()) | {"img_remove_bg", "img_white_bg"}
+    if order:
+        from .menu_order import apply
+        chapters = apply(cat, chapters, order)
+    kind, chapters = _filter_chapters(cat, chapters, disabled_actions)
+    label, chapters = _clean_action_text(cat, chapters, language)
+    return (kind if raw_kind else label), chapters
 
 
 def _classify_files_chapters_raw(paths, assume_exists=False):
@@ -443,7 +517,21 @@ def _classify_files_chapters_raw(paths, assume_exists=False):
                 {"id": "pdf_to_txt", "label": "TXT", "sub": "Extract", "color": "#F9E2AF"},
                 {"id": "pdf_to_cbz", "label": "CBZ", "sub": "Comic", "color": "#FAB387"},
             ]),
+            _chap("chap_ocr", "Baca Teks", "#74C7EC", [
+                {"id": "pdf_ocr", "label": "PDF Bisa Dicari", "sub": "OCR", "color": "#74C7EC"},
+                {"id": "pdf_ocr_txt", "label": "TXT", "sub": "OCR", "color": "#F9E2AF"},
+            ]),
             _chap("chap_pdf_tools", "PDF Tools", "#CBA6F7", pdf_tools),
+            _chap("chap_pdf_more", "TTD & Rapikan", "#94E2D5", [
+                {"id": "tool_pdf_sign", "label": "Tanda Tangan", "sub": "Gambar/Teks", "color": "#89B4FA"},
+                {"id": "pdf_clean", "label": "Bersihkan", "sub": "Data pribadi", "color": "#94E2D5"},
+                {"id": "pdf_clean_scan", "label": "Rapikan Scan", "sub": "Putih & lurus", "color": "#A6E3A1"},
+                {"id": "pdf_raster", "label": "Jadi Gambar", "sub": "Tak bisa disalin", "color": "#FAB387"},
+                {"id": "pdf_2up", "label": "2 per Lembar", "sub": "A4", "color": "#74C7EC"},
+                {"id": "pdf_4up", "label": "4 per Lembar", "sub": "A4", "color": "#74C7EC"},
+                {"id": "pdf_to_pdfa", "label": "PDF/A", "sub": "Arsip", "color": "#CBA6F7"},
+                {"id": "pdf_to_eps", "label": "EPS", "sub": "Halaman 1", "color": "#F9E2AF"},
+            ]),
             _chap("chap_compress", "Kompres & Clean", "#F38BA8", [
                 {"id": "pdf_compress", "label": "Compress", "sub": "Lossless", "color": "#A6E3A1"},
                 {"id": "pdf_compress_custom", "label": "Kompres KB", "sub": "Custom", "color": "#F38BA8"},
@@ -462,12 +550,16 @@ def _classify_files_chapters_raw(paths, assume_exists=False):
                 {"id": "img_png", "label": "PNG", "sub": "Lossless", "color": "#A6E3A1"},
                 {"id": "img_jpg", "label": "JPG", "sub": "HQ 98%", "color": "#89B4FA"},
                 {"id": "img_webp", "label": "WEBP", "sub": "HQ 95%", "color": "#94E2D5"},
-                {"id": "img_gif", "label": "GIF", "sub": "Image", "color": "#F38BA8"},
+                {"id": "img_gif", "label": "GIF", "sub": "256 warna", "color": "#F38BA8"},
                 {"id": "img_tiff", "label": "TIFF", "sub": "Lossless", "color": "#74C7EC"},
                 {"id": "img_bmp", "label": "BMP", "sub": "Raw", "color": "#F9E2AF"},
                 {"id": "img_ico", "label": "ICO", "sub": "Multi-Res", "color": "#FAB387"},
                 {"id": "img_icns", "label": "ICNS", "sub": "Mac Icon", "color": "#89B4FA"},
                 {"id": "img_trace_svg", "label": "Trace", "sub": "SVG", "color": "#74C7EC"},
+            ]),
+            _chap("chap_ocr", "Baca Teks", "#74C7EC", [
+                {"id": "img_ocr_txt", "label": "TXT", "sub": "OCR", "color": "#F9E2AF"},
+                {"id": "img_ocr_pdf", "label": "PDF Bisa Dicari", "sub": "OCR", "color": "#74C7EC"},
             ]),
             _chap("chap_pdf_merge", "PDF & Gabung", "#CBA6F7", [
                 {"id": "img_pdf", "label": "Ke PDF", "sub": "Full Res", "color": "#CBA6F7"},
@@ -485,12 +577,17 @@ def _classify_files_chapters_raw(paths, assume_exists=False):
                 {"id": "img_upscale_4x", "label": "Upscale 4x", "sub": "4K Lanczos", "color": "#94E2D5"},
                 {"id": "img_half_size", "label": "50% Size", "sub": "Resize", "color": "#74C7EC"},
                 {"id": "img_grayscale", "label": "Gray", "sub": "B&W", "color": "#A6E3A1"},
+                {"id": "img_remove_bg", "label": "Hapus Latar", "sub": "AI", "color": "#CBA6F7"},
+                {"id": "img_white_bg", "label": "Latar Putih", "sub": "AI", "color": "#74C7EC"},
+                {"id": "img_hide_private", "label": "Tutup Data", "sub": "Email & nomor", "color": "#F38BA8"},
             ]),
             _chap("chap_compress", "Kompres & Arsip", "#F38BA8", [
                 {"id": "img_compress_custom", "label": "Kompres KB", "sub": "Custom", "color": "#F38BA8"},
                 {"id": "img_compress_smart", "label": "Kompres", "sub": "Kecilkan", "color": "#FAB387"},
                 {"id": "img_jpg_comp", "label": "JPG 70%", "sub": "Compact", "color": "#F9E2AF"},
                 {"id": "strip_metadata", "label": "No EXIF", "sub": "Clean", "color": "#94E2D5"},
+            ] + ([{"id": "tool_shift_dates", "label": "Geser Tanggal", "sub": "EXIF", "color": "#F9E2AF"}]
+                 if exts & {".jpg", ".jpeg"} else []) + [
                 {"id": "filee_connect", "label": "Kirim QR", "sub": "Wi-Fi LAN", "color": "#74C7EC"},
                 {"id": "zip_pack", "label": "Kompres ZIP", "sub": "Max ZIP", "color": "#F9E2AF"},
                 {"id": "sevenz_pack", "label": "Kompres 7Z", "sub": "Ultra 7Z", "color": "#89B4FA"},
@@ -558,6 +655,7 @@ def _classify_files_chapters_raw(paths, assume_exists=False):
                 {"id": "office_odt", "label": "ODT", "sub": "LibreOff", "color": "#74C7EC"},
                 {"id": "office_rtf", "label": "RTF", "sub": "RichText", "color": "#FAB387"},
             ]),
+        ] + _pandoc_chapter(exts) + [
             _archive_chapter(),
         ])
 
@@ -602,6 +700,7 @@ def _classify_files_chapters_raw(paths, assume_exists=False):
             conv_kids.append({"id": "text_merge", "label": "Merge TXT", "sub": "Combine", "color": "#CBA6F7"})
         return ("Text", [
             _chap("chap_convert", "Convert", "#94E2D5", conv_kids),
+        ] + _pandoc_chapter(exts) + [
             _archive_chapter(),
         ])
 
@@ -666,6 +765,33 @@ def _classify_files_chapters_raw(paths, assume_exists=False):
             _chap("chap_tools", "Tools", "#CBA6F7", [
                 {"id": "filee_connect", "label": "Kirim QR", "sub": "Wi-Fi LAN", "color": "#74C7EC"},
             ]),
+        ])
+
+    # E-books, e-mail and PostScript
+    if exts.issubset(BOOK_EXTS):
+        return ("Books", [
+            _chap("chap_convert", "Convert", "#A6E3A1", [
+                {"id": "book_pdf", "label": "PDF", "sub": "Document", "color": "#F38BA8"},
+                {"id": "book_txt", "label": "TXT", "sub": "UTF-8", "color": "#F9E2AF"},
+            ]),
+        ] + _pandoc_chapter(exts) + [_archive_chapter()])
+    if exts.issubset(MAIL_EXTS):
+        return ("Mail", [
+            _chap("chap_convert", "Convert", "#89B4FA", [
+                {"id": "mail_pdf", "label": "PDF", "sub": "Document", "color": "#F38BA8"},
+                {"id": "mail_html", "label": "HTML", "sub": "Web", "color": "#94E2D5"},
+                {"id": "mail_txt", "label": "TXT", "sub": "UTF-8", "color": "#F9E2AF"},
+                {"id": "mail_files", "label": "Lampiran", "sub": "ZIP", "color": "#A6E3A1"},
+            ]),
+            _archive_chapter(),
+        ])
+    if exts.issubset(POSTSCRIPT_EXTS):
+        return ("PostScript", [
+            _chap("chap_convert", "Convert", "#CBA6F7", [
+                {"id": "ps_pdf", "label": "PDF", "sub": "Vector", "color": "#F38BA8"},
+                {"id": "ps_png", "label": "PNG", "sub": "300 DPI", "color": "#A6E3A1"},
+            ]),
+            _archive_chapter(),
         ])
 
     # 13. Mixed files (including PDF + JPG/PNG combinations)

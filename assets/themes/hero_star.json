@@ -1,0 +1,103 @@
+{
+  "name": "Perisai Bintang",
+  "label": {
+    "id": [
+      "Perisai Bintang",
+      "Biru tua, merah, dan putih"
+    ],
+    "en": [
+      "Perisai Bintang",
+      "Navy, red and white"
+    ]
+  },
+  "group": "hero",
+  "order": 30,
+  "motion": {
+    "effect": "halftone",
+    "transition": "wipe"
+  },
+  "dark": {
+    "page": "#0A1730",
+    "surface": "#132446",
+    "surfaceAlt": "#1C325D",
+    "hover": "#30446C",
+    "border": "#3D5A92",
+    "accent": "#FF6B6B",
+    "text": "#F7FAFF",
+    "textSecondary": "#B4C4E0",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#503650",
+    "accentFaint": "#2F2D4A",
+    "glass": {
+      "panel": "#1F2F4F",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#1B4AA8",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#B3202E",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#4B74C4",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#EEF3FC",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#E0E9F8",
+    "hover": "#CDD6E7",
+    "border": "#B7C8E6",
+    "accent": "#1B3F94",
+    "text": "#0E1B36",
+    "textSecondary": "#465A80",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#DDE2EF",
+    "accentFaint": "#F1F3F9",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#AFC8F5",
+          0.06,
+          0.04,
+          0.62,
+          0.6050000000000001
+        ],
+        [
+          "#F7B7BC",
+          0.96,
+          0.1,
+          0.56,
+          0.5060000000000001
+        ],
+        [
+          "#D6E3FA",
+          0.74,
+          1.02,
+          0.6,
+          0.462
+        ]
+      ]
+    }
+  }
+}

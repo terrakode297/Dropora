@@ -1,0 +1,49 @@
+{
+  "name": "Rosé Pine",
+  "label": {
+    "id": [
+      "Rosé Pine",
+      "Pinus dan mawar lembut"
+    ],
+    "en": [
+      "Rosé Pine",
+      "Soft pine and rose"
+    ]
+  },
+  "group": "classic",
+  "order": 72,
+  "motion": {
+    "effect": "petals",
+    "transition": "fade"
+  },
+  "dark": {
+    "page": "#191724",
+    "surface": "#1F1D2E",
+    "surfaceAlt": "#26233A",
+    "hover": "#37344B",
+    "border": "#403D52",
+    "accent": "#EBBCBA",
+    "text": "#E0DEF4",
+    "textSecondary": "#A5A1BD",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#544652",
+    "accentFaint": "#37303F"
+  },
+  "light": {
+    "page": "#FAF4ED",
+    "surface": "#FFFAF3",
+    "surfaceAlt": "#F2E9E1",
+    "hover": "#E3DAD5",
+    "border": "#DFDAD9",
+    "accent": "#286983",
+    "text": "#464261",
+    "textSecondary": "#6A6684",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#DFE4E2",
+    "accentFaint": "#F2F1EC"
+  }
+}

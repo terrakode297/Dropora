@@ -1,0 +1,49 @@
+{
+  "name": "Gaya Windows 10",
+  "label": {
+    "id": [
+      "Gaya Windows 10",
+      "Datar, tegas, biru"
+    ],
+    "en": [
+      "Gaya Windows 10",
+      "Flat, bold blue"
+    ]
+  },
+  "group": "system",
+  "order": 51,
+  "motion": {
+    "effect": "none",
+    "transition": "slide"
+  },
+  "dark": {
+    "page": "#1F1F1F",
+    "surface": "#2B2B2B",
+    "surfaceAlt": "#383838",
+    "hover": "#4A4A4A",
+    "border": "#555555",
+    "accent": "#4CC2FF",
+    "text": "#FFFFFF",
+    "textSecondary": "#C2C2C2",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#345262",
+    "accentFaint": "#2F3D44"
+  },
+  "light": {
+    "page": "#E6E6E6",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#F2F2F2",
+    "hover": "#DEDEDE",
+    "border": "#C4C4C4",
+    "accent": "#0067C0",
+    "text": "#111111",
+    "textSecondary": "#555555",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#D9E8F6",
+    "accentFaint": "#F0F6FB"
+  }
+}

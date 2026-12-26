@@ -1,0 +1,76 @@
+{
+  "name": "Pembela Malam",
+  "label": {
+    "id": [
+      "Pembela Malam",
+      "Hitam pekat dan kuning sinyal"
+    ],
+    "en": [
+      "Pembela Malam",
+      "Black with signal yellow"
+    ]
+  },
+  "group": "hero",
+  "order": 21,
+  "dark": {
+    "page": "#0B0C0E",
+    "surface": "#16181B",
+    "surfaceAlt": "#212428",
+    "hover": "#34373A",
+    "border": "#3C4047",
+    "accent": "#FFD21F",
+    "text": "#F6F6F4",
+    "textSecondary": "#B1B4B9",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#53481C",
+    "accentFaint": "#322E1B",
+    "glass": {
+      "panel": "#222426",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#3A3F4B",
+          0.06,
+          0.04,
+          0.62,
+          0.49500000000000005
+        ],
+        [
+          "#6B5600",
+          0.96,
+          0.1,
+          0.56,
+          0.41400000000000003
+        ],
+        [
+          "#1D222C",
+          0.74,
+          1.02,
+          0.6,
+          0.378
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#EEEFF1",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#E4E6E9",
+    "hover": "#D1D3D6",
+    "border": "#BCC0C7",
+    "accent": "#6B5300",
+    "text": "#131416",
+    "textSecondary": "#4A4E55",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#E9E5D9",
+    "accentFaint": "#F6F5F0"
+  },
+  "motion": {
+    "effect": "rain",
+    "transition": "wipe"
+  }
+}

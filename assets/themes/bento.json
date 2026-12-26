@@ -1,0 +1,50 @@
+{
+  "layout": "top",
+  "name": "Bento Minimal",
+  "label": {
+    "id": [
+      "Bento Minimal",
+      "Putih bersih, grid rapi"
+    ],
+    "en": [
+      "Bento Minimal",
+      "Clean white, tidy grid"
+    ]
+  },
+  "order": 2,
+  "light": {
+    "page": "#F1F2F4",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#F3F4F6",
+    "hover": "#E8EAED",
+    "border": "#DDE0E4",
+    "accent": "#1F6FEB",
+    "text": "#16181D",
+    "textSecondary": "#565C66",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#DDE9FC",
+    "accentFaint": "#F2F6FE"
+  },
+  "dark": {
+    "page": "#17181A",
+    "surface": "#212326",
+    "surfaceAlt": "#2B2E32",
+    "hover": "#35393E",
+    "border": "#3D4147",
+    "accent": "#6BA6FF",
+    "text": "#F3F4F6",
+    "textSecondary": "#AEB4BD",
+    "danger": "#FF9490",
+    "warning": "#F2B84B",
+    "success": "#5BD6A0",
+    "accentSoft": "#34455E",
+    "accentFaint": "#2A3340"
+  },
+  "group": "modern",
+  "motion": {
+    "effect": "none",
+    "transition": "slide"
+  }
+}

@@ -86,6 +86,46 @@ class ImageWorkflowTests(unittest.TestCase):
             controller._review_and_start_batch(files, "img_jpg", {})
             start.assert_called_once_with(files, "img_jpg", {"batch_review": [{"status": "ready"}]})
 
+    def test_merge_is_confirmed_once(self):
+        from filee_win7 import FileeApplicationController
+        controller = FileeApplicationController.__new__(FileeApplicationController)
+        controller.cfg = dict(self.cfg, overwrite_existing=True)
+        controller.dashboard = None
+        controller._start_conversion = start = unittest.mock.Mock()
+        other = os.path.join(self.temp.name, "other.png")
+        Image.new("RGB", (20, 20), "green").save(other)
+        files = [self.path, other]
+        extra = {"output_stem": "gabung", "output_dir": self.temp.name}
+        with patch.object(ui, "BatchPreviewDialog") as preview:
+            preview.return_value.exec_.return_value = QtWidgets.QDialog.Rejected
+            controller._review_and_start_batch(files, "img_merge_pdf_order", extra)
+            preview.assert_not_called()
+            start.assert_called_once_with(files, "img_merge_pdf_order", extra)
+            # Replacing an existing file still needs a decision.
+            with open(os.path.join(self.temp.name, "gabung.pdf"), "wb") as stream:
+                stream.write(b"old")
+            controller._review_and_start_batch(files, "img_merge_pdf_order", extra)
+            preview.assert_called_once()
+            self.assertEqual(start.call_count, 1)
+
+    def test_file_picker_starts_in_the_last_folder(self):
+        from filee_core import win7_compat as compat
+        with patch.object(compat, "PICKER_PATH", os.path.join(self.temp.name, "last.json")):
+            self.assertNotEqual(os.path.normcase(compat.open_folder()), os.path.normcase(compat.APP_DIR))
+            compat.remember_open_folder(self.path)
+            self.assertEqual(os.path.normcase(compat.open_folder()), os.path.normcase(os.path.dirname(os.path.abspath(self.path))))
+
+    def test_old_default_menu_opacity_is_raised_once(self):
+        import json
+        from filee_core import win7_compat as compat
+        path = os.path.join(self.temp.name, "settings.json")
+        with patch.object(compat, "CONFIG_PATH", path):
+            for saved, expected in (({"donut_slice_opacity": 95}, 99), ({"donut_slice_opacity": 70}, 70),
+                                    ({"donut_slice_opacity": 95, "donut_opacity_checked": True}, 95)):
+                with open(path, "w", encoding="utf-8") as stream:
+                    json.dump(saved, stream)
+                self.assertEqual(compat.load_config()["donut_slice_opacity"], expected)
+
     def test_extract_batch_never_merges_into_existing_folder(self):
         import zipfile
         from pathlib import Path
@@ -279,7 +319,7 @@ class ImageWorkflowTests(unittest.TestCase):
 
     def test_image_save_error_does_not_report_success_or_leave_partial_file(self):
         dialog = ui.ImageEditDialog(self.path, self.cfg)
-        with patch.object(ui, '_save_pil_preserve_quality', side_effect=OSError('disk full')):
+        with patch('filee_core.dialog_common._save_pil_preserve_quality', side_effect=OSError('disk full')):
             with patch.object(QtWidgets.QMessageBox, 'warning') as warning:
                 dialog._save()
                 warning.assert_called_once()
@@ -577,7 +617,7 @@ class ImageWorkflowTests(unittest.TestCase):
 
     def test_sha256_tool_creates_standard_checksum_and_is_listed_for_files(self):
         source = os.path.join(self.temp.name, 'integrity-😀.bin')
-        payload = b'Filee checksum validation\x00\xff'
+        payload = b'Dropora checksum validation\x00\xff'
         with open(source, 'wb') as stream:
             stream.write(payload)
         worker = converters.ConversionWorker([source], 'file_sha256', self.cfg)
@@ -807,7 +847,9 @@ class ImageWorkflowTests(unittest.TestCase):
         worker.progress_changed.connect(lambda _pct, name: worker.cancel() if name == 'second.png' else None)
         results = []
         worker.finished_batch.connect(lambda ok, _msg, _dir, files: results.append((ok, files)))
-        worker.run()
+        # One by one, "second.png" is announced before it starts; the parallel case is in test_completed_features.
+        with patch.object(converters, 'parallel_image_workers', lambda _count: 1):
+            worker.run()
         self.assertFalse(results[0][0])
         self.assertTrue(worker.last_report['cancelled'])
         self.assertEqual(results[0][1], [os.path.join(self.temp.name, 'image.jpg')])

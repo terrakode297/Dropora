@@ -1,0 +1,103 @@
+{
+  "name": "Roh Hutan",
+  "label": {
+    "id": [
+      "Roh Hutan",
+      "Kunang-kunang di hutan tua"
+    ],
+    "en": [
+      "Roh Hutan",
+      "Fireflies in an old forest"
+    ]
+  },
+  "group": "anime",
+  "order": 45,
+  "motion": {
+    "effect": "fireflies",
+    "transition": "fade"
+  },
+  "dark": {
+    "page": "#0D1A16",
+    "surface": "#172822",
+    "surfaceAlt": "#22382F",
+    "hover": "#354A40",
+    "border": "#416355",
+    "accent": "#C5E86C",
+    "text": "#F5FBEB",
+    "textSecondary": "#B3CBB9",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#445A35",
+    "accentFaint": "#2C3F2B",
+    "glass": {
+      "panel": "#23332D",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#1F6B4A",
+          0.06,
+          0.04,
+          0.62,
+          0.4675
+        ],
+        [
+          "#5F7A1E",
+          0.96,
+          0.1,
+          0.56,
+          0.391
+        ],
+        [
+          "#13505A",
+          0.74,
+          1.02,
+          0.6,
+          0.357
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#F3F8EA",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#E7F0D9",
+    "hover": "#D4DEC7",
+    "border": "#C4D6AE",
+    "accent": "#3F6212",
+    "text": "#18230F",
+    "textSecondary": "#4E6045",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#E2E7DB",
+    "accentFaint": "#F3F6F1",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#CDEBA6",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#B4E6CF",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#F0ECA8",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  }
+}

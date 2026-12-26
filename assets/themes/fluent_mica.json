@@ -1,0 +1,89 @@
+{
+  "name": "Fluent Mica",
+  "label": {
+    "id": [
+      "Fluent Mica",
+      "Matte lembut Windows 11"
+    ],
+    "en": [
+      "Fluent Mica",
+      "Soft matte Windows 11"
+    ]
+  },
+  "order": 3,
+  "light": {
+    "page": "#EFF3F9",
+    "surface": "#FBFCFE",
+    "surfaceAlt": "#EEF1F6",
+    "hover": "#E3E8F0",
+    "border": "#D3DAE5",
+    "accent": "#005FB8",
+    "text": "#1B1B1F",
+    "textSecondary": "#535A66",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0F6B3F",
+    "accentSoft": "#D5E4F4",
+    "accentFaint": "#ECF3FA",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#80FFFFFF",
+      "ambient": [
+        [
+          "#C9DBF5",
+          0.15,
+          0.0,
+          0.8,
+          0.75
+        ],
+        [
+          "#E5DDF3",
+          0.95,
+          0.9,
+          0.75,
+          0.65
+        ]
+      ]
+    }
+  },
+  "dark": {
+    "page": "#1F2126",
+    "surface": "#2A2D33",
+    "surfaceAlt": "#34383F",
+    "hover": "#3E434B",
+    "border": "#474D57",
+    "accent": "#60CDFF",
+    "text": "#F5F6F8",
+    "textSecondary": "#B9BFC9",
+    "danger": "#FF99A4",
+    "warning": "#FCE100",
+    "success": "#6CCB5F",
+    "accentSoft": "#385768",
+    "accentFaint": "#30404B",
+    "glass": {
+      "panel": "#30343B",
+      "highlight": "#1AFFFFFF",
+      "ambient": [
+        [
+          "#2B3A52",
+          0.15,
+          0.0,
+          0.8,
+          0.7
+        ],
+        [
+          "#38304A",
+          0.95,
+          0.9,
+          0.75,
+          0.55
+        ]
+      ]
+    }
+  },
+  "group": "modern",
+  "motion": {
+    "effect": "drift",
+    "transition": "rise"
+  }
+}

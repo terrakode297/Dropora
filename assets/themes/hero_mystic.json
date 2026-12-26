@@ -1,0 +1,103 @@
+{
+  "name": "Penyihir Dimensi",
+  "label": {
+    "id": [
+      "Penyihir Dimensi",
+      "Mantra emas di ruang ungu"
+    ],
+    "en": [
+      "Penyihir Dimensi",
+      "Golden spells, violet space"
+    ]
+  },
+  "group": "hero",
+  "order": 28,
+  "motion": {
+    "effect": "runes",
+    "transition": "zoom"
+  },
+  "dark": {
+    "page": "#160A24",
+    "surface": "#241339",
+    "surfaceAlt": "#331D4E",
+    "hover": "#45305E",
+    "border": "#5D3D84",
+    "accent": "#FFB347",
+    "text": "#FBF3FF",
+    "textSecondary": "#CDB6E2",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#5D3D3D",
+    "accentFaint": "#3E263B",
+    "glass": {
+      "panel": "#2F1F43",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#6A1FB0",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#C2410C",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#2A3FB5",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#F8F0FC",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#EFE2F7",
+    "hover": "#DDCFE6",
+    "border": "#D5BEE6",
+    "accent": "#8A3B00",
+    "text": "#241036",
+    "textSecondary": "#5E4676",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#EDE2D9",
+    "accentFaint": "#F8F3F0",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#DDBBFA",
+          0.06,
+          0.04,
+          0.62,
+          0.6050000000000001
+        ],
+        [
+          "#FFD3A8",
+          0.96,
+          0.1,
+          0.56,
+          0.5060000000000001
+        ],
+        [
+          "#C5CBFF",
+          0.74,
+          1.02,
+          0.6,
+          0.462
+        ]
+      ]
+    }
+  }
+}

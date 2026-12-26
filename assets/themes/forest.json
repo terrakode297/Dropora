@@ -1,0 +1,103 @@
+{
+  "name": "Hutan Tropis",
+  "label": {
+    "id": [
+      "Hutan Tropis",
+      "Hijau daun yang teduh"
+    ],
+    "en": [
+      "Hutan Tropis",
+      "Calm leafy green"
+    ]
+  },
+  "group": "nature",
+  "order": 41,
+  "dark": {
+    "page": "#0E1711",
+    "surface": "#19251D",
+    "surfaceAlt": "#24342A",
+    "hover": "#36463C",
+    "border": "#42594A",
+    "accent": "#8FD694",
+    "text": "#F0F8F1",
+    "textSecondary": "#B4C9B8",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#38533C",
+    "accentFaint": "#273A2B",
+    "glass": {
+      "panel": "#243028",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#1F6B3A",
+          0.06,
+          0.04,
+          0.62,
+          0.49500000000000005
+        ],
+        [
+          "#7A8F2A",
+          0.96,
+          0.1,
+          0.56,
+          0.41400000000000003
+        ],
+        [
+          "#0F4A3A",
+          0.74,
+          1.02,
+          0.6,
+          0.378
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#EFF6EF",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#E3EEE3",
+    "hover": "#D0DCD1",
+    "border": "#BDD1BE",
+    "accent": "#276738",
+    "text": "#13231A",
+    "textSecondary": "#48604E",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#DFE8E1",
+    "accentFaint": "#F2F6F3",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#BCE8C0",
+          0.06,
+          0.04,
+          0.62,
+          0.6050000000000001
+        ],
+        [
+          "#E3EDB0",
+          0.96,
+          0.1,
+          0.56,
+          0.5060000000000001
+        ],
+        [
+          "#AFE3D4",
+          0.74,
+          1.02,
+          0.6,
+          0.462
+        ]
+      ]
+    }
+  },
+  "motion": {
+    "effect": "leaves",
+    "transition": "fade"
+  }
+}

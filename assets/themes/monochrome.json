@@ -1,0 +1,49 @@
+{
+  "name": "Monokrom",
+  "label": {
+    "id": [
+      "Monokrom",
+      "Hitam putih tanpa gangguan"
+    ],
+    "en": [
+      "Monokrom",
+      "Calm black and white"
+    ]
+  },
+  "group": "elegant",
+  "order": 33,
+  "dark": {
+    "page": "#0C0C0C",
+    "surface": "#191919",
+    "surfaceAlt": "#262626",
+    "hover": "#393939",
+    "border": "#434343",
+    "accent": "#EDEDED",
+    "text": "#F7F7F7",
+    "textSecondary": "#B5B5B5",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#505050",
+    "accentFaint": "#323232"
+  },
+  "light": {
+    "page": "#F2F2F2",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#EAEAEA",
+    "hover": "#D6D6D6",
+    "border": "#C6C6C6",
+    "accent": "#1C1C1C",
+    "text": "#111111",
+    "textSecondary": "#525252",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#DDDDDD",
+    "accentFaint": "#F1F1F1"
+  },
+  "motion": {
+    "effect": "none",
+    "transition": "fade"
+  }
+}

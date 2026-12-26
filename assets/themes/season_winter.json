@@ -1,0 +1,103 @@
+{
+  "name": "Salju",
+  "label": {
+    "id": [
+      "Salju",
+      "Malam bersalju yang tenang"
+    ],
+    "en": [
+      "Salju",
+      "Quiet snowy night"
+    ]
+  },
+  "group": "season",
+  "order": 80,
+  "motion": {
+    "effect": "snow",
+    "transition": "fade"
+  },
+  "dark": {
+    "page": "#0E1A2B",
+    "surface": "#18283E",
+    "surfaceAlt": "#223650",
+    "hover": "#354860",
+    "border": "#40597B",
+    "accent": "#9FD3FF",
+    "text": "#F5FAFF",
+    "textSecondary": "#B7C8DC",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#3B5470",
+    "accentFaint": "#283D55",
+    "glass": {
+      "panel": "#243348",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#2A5B8F",
+          0.06,
+          0.04,
+          0.62,
+          0.44000000000000006
+        ],
+        [
+          "#5F8DB8",
+          0.96,
+          0.1,
+          0.56,
+          0.36800000000000005
+        ],
+        [
+          "#1F3E66",
+          0.74,
+          1.02,
+          0.6,
+          0.336
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#EAF2FA",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#DFEAF5",
+    "hover": "#CCD8E4",
+    "border": "#B9CDE1",
+    "accent": "#1F5F99",
+    "text": "#0F2033",
+    "textSecondary": "#475D74",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#DDE7F0",
+    "accentFaint": "#F2F5F9",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#BEDCF7",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#E2ECF9",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#CFE3F5",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  }
+}

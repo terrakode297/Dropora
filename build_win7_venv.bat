@@ -1,8 +1,8 @@
 @echo off
 setlocal
-title Build Filee Classic (Clean Windows 7 SP1 x64 Pinned Venv)
+title Build Dropora (Clean Windows 7 SP1 x64 Pinned Venv)
 echo ============================================================================
-echo  Filee Classic v1.0.2 - Clean Windows 7 SP1 x64 Pinned Build (.venv_win7)
+echo  Dropora v1.0.2 - Clean Windows 7 SP1 x64 Pinned Build (.venv_win7)
 echo ============================================================================
 
 set "PY38=C:\Users\baiha\AppData\Local\Programs\Python\Python38\python.exe"
@@ -49,7 +49,7 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo [4/5] Mem-build dist\Filee_Win7\Filee_Win7.exe dan dist\Filee_Classic_Setup.exe...
+echo [4/5] Mem-build dist\Dropora\Dropora.exe dan dist\Dropora_Setup.exe...
 if exist build rmdir /s /q build
 if exist dist rmdir /s /q dist
 ".venv_win7\Scripts\python.exe" -m PyInstaller ^
@@ -57,7 +57,7 @@ if exist dist rmdir /s /q dist
     --onedir ^
     --windowed ^
     --clean ^
-    --name "Filee_Win7" ^
+    --name "Dropora" ^
     --icon "assets\filee.ico" ^
     --version-file "version_info.txt" ^
     --manifest "win7_compat.manifest" ^
@@ -100,7 +100,7 @@ call build_installer.bat
 if errorlevel 1 exit /b 1
 
 echo [5/5] Membuat checksum SHA-256 rilis di dist\SHA256SUMS.txt...
-powershell -NoProfile -Command "$f1 = Get-FileHash 'dist\Filee_Classic_Setup.exe' -Algorithm SHA256; $f2 = Get-FileHash 'dist\Filee_Win7\Filee_Win7.exe' -Algorithm SHA256; @(\"$($f1.Hash.ToLower())  Filee_Classic_Setup.exe\", \"$($f2.Hash.ToLower())  Filee_Win7\Filee_Win7.exe\") | Set-Content -Encoding UTF8 'dist\SHA256SUMS.txt'"
+powershell -NoProfile -Command "$f1 = Get-FileHash 'dist\Dropora_Setup.exe' -Algorithm SHA256; $f2 = Get-FileHash 'dist\Dropora\Dropora.exe' -Algorithm SHA256; @(\"$($f1.Hash.ToLower())  Dropora_Setup.exe\", \"$($f2.Hash.ToLower())  Dropora\Dropora.exe\") | Set-Content -Encoding UTF8 'dist\SHA256SUMS.txt'"
 echo.
-echo [OK] Build bersih Windows 7 selesai! Cek dist\Filee_Classic_Setup.exe dan dist\SHA256SUMS.txt.
+echo [OK] Build bersih Windows 7 selesai! Cek dist\Dropora_Setup.exe dan dist\SHA256SUMS.txt.
 echo      Uji 1x pada PC/VM Windows 7 SP1 x64 asli sebelum publikasi rilis.

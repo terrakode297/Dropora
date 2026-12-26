@@ -21,3 +21,4 @@ pyzstd==0.15.10
 
 # Packaging
 pyinstaller==5.13.2
+certifi==2026.11.20

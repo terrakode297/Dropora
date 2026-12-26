@@ -1,0 +1,103 @@
+{
+  "name": "Malam Lentera",
+  "label": {
+    "id": [
+      "Malam Lentera",
+      "Zamrud dan cahaya emas"
+    ],
+    "en": [
+      "Malam Lentera",
+      "Emerald and golden lanterns"
+    ]
+  },
+  "group": "season",
+  "order": 82,
+  "motion": {
+    "effect": "fireflies",
+    "transition": "rise"
+  },
+  "dark": {
+    "page": "#081A1C",
+    "surface": "#112A2C",
+    "surfaceAlt": "#1A3A3D",
+    "hover": "#2E4B4D",
+    "border": "#38625F",
+    "accent": "#F2C14E",
+    "text": "#FBF8EC",
+    "textSecondary": "#B5CDC7",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#4C5135",
+    "accentFaint": "#2C3C30",
+    "glass": {
+      "panel": "#1D3537",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#0E6655",
+          0.06,
+          0.04,
+          0.62,
+          0.4675
+        ],
+        [
+          "#A87B1C",
+          0.96,
+          0.1,
+          0.56,
+          0.391
+        ],
+        [
+          "#163D6B",
+          0.74,
+          1.02,
+          0.6,
+          0.357
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#F3F7EE",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#E5EFE2",
+    "hover": "#D2DDD1",
+    "border": "#C2D5C1",
+    "accent": "#0B5D4B",
+    "text": "#102421",
+    "textSecondary": "#46605A",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#DAE7E4",
+    "accentFaint": "#F0F5F4",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#BFE5D3",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#F6E4AE",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#C2DCF2",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  }
+}

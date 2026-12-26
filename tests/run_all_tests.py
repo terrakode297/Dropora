@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Unified test runner for all Filee Classic regression suites in tests/."""
+"""Unified test runner for all Dropora regression suites in tests/."""
 
 import os
 import sys
@@ -16,6 +16,13 @@ SUITES = [
     "tests/test_theme_readability.py",
     "tests/test_update_checker.py",
     "tests/test_job_progress_dialog.py",
+    "tests/test_bug_regressions.py",
+    "tests/test_crop_tool.py",
+    "tests/test_new_features.py",
+    "tests/test_motion.py",
+    "tests/test_setup_and_updates.py",
+    "tests/test_completed_features.py",
+    "tests/test_extra_features.py",
 ]
 
 

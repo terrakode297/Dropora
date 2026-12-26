@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 Foundation Hardening Test Suite:
-  1. Rotating filee.log creation, secret redaction filter, read-only portable safety, crash hook
+  1. Rotating dropora.log creation, secret redaction filter, read-only portable safety, crash hook
   2. Multi-job FIFO Queue: enqueue while busy, auto-dequeue order, clear queue + password strip
   3. Modular archive_ops re-export & backward compatibility with converters.py
 """
@@ -36,7 +36,7 @@ def test_logging_and_redaction(tmp):
     old_data = wc.DATA_DIR
     old_wr = wc.STORAGE_WRITABLE
     try:
-        # 1. Writable storage -> creates filee.log and redacts secrets
+        # 1. Writable storage -> creates dropora.log and redacts secrets
         wc.DATA_DIR = os.path.join(tmp, "log_data")
         wc.STORAGE_WRITABLE = True
         logger = lu.init_logging(force_reinit=True)
@@ -44,12 +44,12 @@ def test_logging_and_redaction(tmp):
         for h in logger.handlers:
             h.flush()
         log_p = lu.get_log_path()
-        assert_true(os.path.isfile(log_p), "filee.log created inside DATA_DIR")
+        assert_true(os.path.isfile(log_p), "dropora.log created inside DATA_DIR")
         txt = open(log_p, "r", encoding="utf-8").read()
-        assert_true("SuperSecretTok123456" not in txt, "Filee Connect session token redacted in filee.log")
-        assert_true("7788" not in txt, "PIN query param redacted in filee.log")
-        assert_true("MyPass99" not in txt, "CLI -p password switch redacted in filee.log")
-        assert_true("***" in txt, "Redaction markers present in filee.log")
+        assert_true("SuperSecretTok123456" not in txt, "Dropora Connect session token redacted in dropora.log")
+        assert_true("7788" not in txt, "PIN query param redacted in dropora.log")
+        assert_true("MyPass99" not in txt, "CLI -p password switch redacted in dropora.log")
+        assert_true("***" in txt, "Redaction markers present in dropora.log")
 
         # 2. Read-only portable mode -> NullHandler, no crash, no file created
         ro_dir = os.path.join(tmp, "ro_data")
@@ -85,6 +85,12 @@ def test_multi_job_fifo_queue(tmp):
         "hide": lambda self: None,
         "set_progress": lambda self, *a: None,
     })()
+    ctrl.job_ring = type("R", (), {
+        "begin": lambda self, *a: None,
+        "update_progress": lambda self, *a: None,
+        "finish": lambda self, *a, **k: None,
+    })()
+    ctrl._job_ring_center = lambda: None
     toasts = []
     ctrl._notify = lambda title, msg, **kw: toasts.append((title, msg))
 

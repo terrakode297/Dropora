@@ -14,8 +14,8 @@ from filee_core.update_checker import APP_VERSION, GITHUB_REPOSITORY, compare_ve
 
 class UpdateCheckerTests(unittest.TestCase):
     def test_release_channel_is_pinned_to_the_requested_project(self):
-        self.assertEqual(APP_VERSION, "1.0.4")
-        self.assertEqual(GITHUB_REPOSITORY, "Baihq297/Filee-Classic")
+        self.assertEqual(APP_VERSION, "1.5.1")
+        self.assertEqual(GITHUB_REPOSITORY, "terrakode297/Filee-Classic")
 
     def test_version_comparison(self):
         self.assertEqual(compare_versions("v1.0.2", "1.0.2.0"), 0)
@@ -32,12 +32,12 @@ class UpdateCheckerTests(unittest.TestCase):
             "tag_name": "v1.0.3",
             "html_url": "https://github.com/owner/Filee-Classic/releases/tag/v1.0.3",
             "assets": [{
-                "name": "Filee_Classic_Setup.exe",
-                "browser_download_url": "https://github.com/owner/Filee-Classic/releases/download/v1.0.3/Filee_Classic_Setup.exe",
+                "name": "Dropora_Setup.exe",
+                "browser_download_url": "https://github.com/owner/Filee-Classic/releases/download/v1.0.3/Dropora_Setup.exe",
             }],
         })
         self.assertEqual(release["version"], "1.0.3")
-        self.assertTrue(release["setup_url"].endswith("Filee_Classic_Setup.exe"))
+        self.assertTrue(release["setup_url"].endswith("Dropora_Setup.exe"))
 
     def test_release_rejects_untrusted_urls_and_invalid_versions(self):
         with self.assertRaises(ValueError):

@@ -1,0 +1,103 @@
+{
+  "name": "Mecha Nova",
+  "label": {
+    "id": [
+      "Mecha Nova",
+      "Panel robot dan HUD"
+    ],
+    "en": [
+      "Mecha Nova",
+      "Robot panels and HUD"
+    ]
+  },
+  "group": "anime",
+  "order": 42,
+  "motion": {
+    "effect": "hud",
+    "transition": "wipe"
+  },
+  "dark": {
+    "page": "#0B1220",
+    "surface": "#141E32",
+    "surfaceAlt": "#1E2B45",
+    "hover": "#313D56",
+    "border": "#3C5178",
+    "accent": "#5CD6FF",
+    "text": "#F3F8FF",
+    "textSecondary": "#AEBFD9",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#274E67",
+    "accentFaint": "#1D344B",
+    "glass": {
+      "panel": "#20293C",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#1D4ED8",
+          0.06,
+          0.04,
+          0.62,
+          0.385
+        ],
+        [
+          "#B91C1C",
+          0.96,
+          0.1,
+          0.56,
+          0.322
+        ],
+        [
+          "#CA8A04",
+          0.74,
+          1.02,
+          0.6,
+          0.294
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#EFF2F7",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#E2E8F1",
+    "hover": "#CFD5E0",
+    "border": "#BAC6D8",
+    "accent": "#1847B8",
+    "text": "#0F1830",
+    "textSecondary": "#48566F",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#DCE3F4",
+    "accentFaint": "#F1F4FB",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#BFD2FA",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#F9C9C5",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#FBE7A6",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  }
+}

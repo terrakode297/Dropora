@@ -1,0 +1,103 @@
+{
+  "name": "Hero Merah Biru",
+  "label": {
+    "id": [
+      "Hero Merah Biru",
+      "Pahlawan komik klasik"
+    ],
+    "en": [
+      "Hero Merah Biru",
+      "Classic comic hero"
+    ]
+  },
+  "group": "hero",
+  "order": 20,
+  "dark": {
+    "page": "#0D1230",
+    "surface": "#171F49",
+    "surfaceAlt": "#222C61",
+    "hover": "#353E6F",
+    "border": "#3F4C92",
+    "accent": "#FF4B4B",
+    "text": "#F7F8FF",
+    "textSecondary": "#B6BEE6",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#532A4A",
+    "accentFaint": "#332449",
+    "glass": {
+      "panel": "#232A52",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#D3122A",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#1546D8",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#F0B400",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#EDF1FF",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#E3E9FC",
+    "hover": "#D0D6EB",
+    "border": "#B6C3EC",
+    "accent": "#C8102E",
+    "text": "#10173A",
+    "textSecondary": "#465182",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#F7DBE0",
+    "accentFaint": "#FCF1F2",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#FFA0A8",
+          0.06,
+          0.04,
+          0.62,
+          0.66
+        ],
+        [
+          "#9DB8FF",
+          0.96,
+          0.1,
+          0.56,
+          0.552
+        ],
+        [
+          "#FFE08A",
+          0.74,
+          1.02,
+          0.6,
+          0.504
+        ]
+      ]
+    }
+  },
+  "motion": {
+    "effect": "halftone",
+    "transition": "wipe"
+  }
+}

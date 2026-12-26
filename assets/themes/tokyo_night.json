@@ -1,0 +1,49 @@
+{
+  "name": "Tokyo Night",
+  "label": {
+    "id": [
+      "Tokyo Night",
+      "Lampu kota malam"
+    ],
+    "en": [
+      "Tokyo Night",
+      "City lights at night"
+    ]
+  },
+  "group": "classic",
+  "order": 70,
+  "motion": {
+    "effect": "rain",
+    "transition": "fade"
+  },
+  "dark": {
+    "page": "#1A1B26",
+    "surface": "#24283B",
+    "surfaceAlt": "#292E42",
+    "hover": "#373C52",
+    "border": "#3B4261",
+    "accent": "#7AA2F7",
+    "text": "#C0CAF5",
+    "textSecondary": "#A9B1D6",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#3A486C",
+    "accentFaint": "#2E3752"
+  },
+  "light": {
+    "page": "#E1E2E7",
+    "surface": "#F5F5F8",
+    "surfaceAlt": "#D9DBE3",
+    "hover": "#CACCD7",
+    "border": "#B4B9CC",
+    "accent": "#2E5BB8",
+    "text": "#30375A",
+    "textSecondary": "#52597A",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#D7DEEE",
+    "accentFaint": "#E9ECF4"
+  }
+}

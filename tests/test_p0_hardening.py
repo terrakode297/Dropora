@@ -4,7 +4,7 @@ Comprehensive Fase 1 (P0) Hardening Verification Suite.
 Tests:
   P0.1 Watch Folder: temp-ext skip, 2-tick stability & readability, paused rule,
        extension filter, anti-loop (_watch_ignored), bounded retries.
-  P0.2 Security: Filee Connect session token, 403 without/wrong token, optional PIN,
+  P0.2 Security: Dropora Connect session token, 403 without/wrong token, optional PIN,
        rotate_token() invalidation, default LAN bind scope; Zip-Slip blocking on ZIP & py7zr helper.
   P0.3 Storage & Config & Installer consistency: dual-mode storage (installed vs portable.flag),
        read-only portable warning with NO silent fallback, atomic JSON write (no .tmp leftover),
@@ -50,7 +50,7 @@ def test_p0_3_storage_and_config(tmp):
     os.makedirs(inst_dir, exist_ok=True)
     mode, data_dir, writable, warn = wc.resolve_storage_dir(inst_dir)
     assert_true(mode == "installed", "No portable.flag -> installed mode")
-    assert_true(data_dir.lower().endswith(os.path.join("filee")), "Installed mode uses AppData\\Filee")
+    assert_true(data_dir.lower().endswith(os.path.join("dropora")), "Installed mode uses AppData\\Dropora")
     assert_true(writable is True and warn == "", "Installed mode writable with no warning")
 
     # 2. Portable mode (with portable.flag)
@@ -61,24 +61,24 @@ def test_p0_3_storage_and_config(tmp):
     mode2, data_dir2, writable2, warn2 = wc.resolve_storage_dir(port_dir)
     assert_true(mode2 == "portable", "portable.flag present -> portable mode")
     assert_true(
-        os.path.normcase(data_dir2) == os.path.normcase(os.path.join(port_dir, "filee_data")),
-        "Portable mode resolves to filee_data next to EXE",
+        os.path.normcase(data_dir2) == os.path.normcase(os.path.join(port_dir, "dropora_data")),
+        "Portable mode resolves to dropora_data next to EXE",
     )
     assert_true(writable2 is True and warn2 == "", "Writable portable folder succeeds without warning")
 
-    # 3. Portable mode UNWRITABLE (simulate by placing a regular file where filee_data dir must be)
+    # 3. Portable mode UNWRITABLE (simulate by placing a regular file where dropora_data dir must be)
     ro_dir = os.path.join(tmp, "app_portable_ro")
     os.makedirs(ro_dir, exist_ok=True)
     with open(os.path.join(ro_dir, wc.PORTABLE_FLAG_NAME), "w") as f:
         f.write("")
-    # Block directory creation by creating a file named 'filee_data'
-    with open(os.path.join(ro_dir, "filee_data"), "w") as f:
+    # Block directory creation by creating a file named 'dropora_data'
+    with open(os.path.join(ro_dir, "dropora_data"), "w") as f:
         f.write("blocker")
     mode3, data_dir3, writable3, warn3 = wc.resolve_storage_dir(ro_dir)
     assert_true(mode3 == "portable", "Unwritable portable still reports portable mode")
     assert_true(writable3 is False and len(warn3) > 10, "Unwritable portable sets writable=False and explicit warning")
     assert_true(
-        os.path.normcase(data_dir3) == os.path.normcase(os.path.join(ro_dir, "filee_data")),
+        os.path.normcase(data_dir3) == os.path.normcase(os.path.join(ro_dir, "dropora_data")),
         "Unwritable portable does NOT silently fall back to AppData/Temp",
     )
 
@@ -135,27 +135,29 @@ def test_p0_3_storage_and_config(tmp):
     with open(os.path.join(ROOT, "installer", "Filee_Win7_Setup.iss"), "r", encoding="utf-8") as f:
         iss = f.read()
     assert_true("users-modify" not in iss, "Inno Setup no longer grants users-modify on {app}")
-    assert_true("{userappdata}\\Filee" not in iss, "Inno Setup no longer wipes {userappdata}\\Filee unconditionally")
+    assert_true(iss.count("DelTree(") == 1 and "and DropData then\n    DelTree(" in iss.replace("\r\n", "\n")
+                and "if UninstallSilent() or not" in iss and "[UninstallDelete]" not in iss,
+                "Inno Setup removes {userappdata}\\Dropora only when the user chooses it")
     with open(os.path.join(ROOT, "installer", "SetupWizard.cs"), "r", encoding="utf-8") as f:
         cs = f.read()
     assert_true("deleteSettingsOnUninstall = false;" in cs, "SetupWizard.cs defaults deleteSettingsOnUninstall to false")
     assert_true("cbDelSettings.Checked = false;" in cs, "SetupWizard.cs unchecks delete-settings box by default")
     assert_true("cbStartup.Checked = true;" in cs, "Native installer enables background startup by default")
-    assert_true('Process.Start(installedExe, "--tray")' in cs, "Native installer starts Filee hidden in tray mode")
-    assert_true('rk.DeleteValue(Program.RunValueName, false);' in cs, "Native installer clears prior Filee startup when disabled")
+    assert_true('Process.Start(installedExe, "--tray")' in cs, "Native installer starts Dropora hidden in tray mode")
+    assert_true('rk.DeleteValue(Program.RunValueName, false);' in cs, "Native installer clears prior Dropora startup when disabled")
     py_setup = open(os.path.join(ROOT, "installer", "setup_wizard.py"), encoding="utf-8").read()
     assert_true("cb_launch.setChecked(True)" in py_setup and 'installed_exe, "--tray"' in py_setup,
-                "Python installer starts Filee hidden in tray mode after setup")
-    assert_true("RegDeleteValue(HKCU, 'Software\\Microsoft\\Windows\\CurrentVersion\\Run', 'FileeWin7Portable');" in iss,
-                "Inno installer clears prior Filee startup when task is disabled")
-    assert_true('Parameters: "--tray"' in iss, "Inno installer starts Filee in tray mode after setup")
+                "Python installer starts Dropora hidden in tray mode after setup")
+    assert_true("RegDeleteValue(HKCU, 'Software\\Microsoft\\Windows\\CurrentVersion\\Run', 'Dropora');" in iss,
+                "Inno installer clears prior Dropora startup when task is disabled")
+    assert_true('Parameters: "--tray"' in iss, "Inno installer starts Dropora in tray mode after setup")
     with open(os.path.join(ROOT, "build_exe.bat"), "r", encoding="utf-8") as f:
         bat = f.read()
-    assert_true(r"dist\Filee_Win7\Filee_Win7.exe" in bat, "build_exe.bat prints accurate --onedir output path")
+    assert_true(r"dist\Dropora\Dropora.exe" in bat, "build_exe.bat prints accurate --onedir output path")
 
 
 def test_p0_2_security(tmp, qt_app):
-    print("\n=== [P0.2] Filee Connect Auth/PIN/Token & Zip-Slip Protection ===")
+    print("\n=== [P0.2] Dropora Connect Auth/PIN/Token & Zip-Slip Protection ===")
 
     # 1. Zip-Slip validation helper & ZIP extraction attack
     extract_root = os.path.join(tmp, "ext_root")
@@ -179,14 +181,14 @@ def test_p0_2_security(tmp, qt_app):
     assert_true("Zip-Slip" in slip_res[0][1], "Zip-Slip error explicitly mentions Zip-Slip")
     assert_true(not os.path.exists(os.path.join(tmp, "pwned_slip.txt")), "Zip-Slip wrote nothing outside target dir")
 
-    # 2. Filee Connect security (token, 403, PIN, rotate_token, bind scope)
+    # 2. Dropora Connect security (token, 403, PIN, rotate_token, bind scope)
     sample_f = os.path.join(tmp, "share_me.txt")
     with open(sample_f, "w", encoding="utf-8") as f:
         f.write("SECRET_PAYLOAD_OK")
 
     dlg = tui.FileeConnectDialog([sample_f])
     try:
-        assert_true(dlg.cb_bind.currentData() is False, "Filee Connect defaults to LAN IP bind scope (not 0.0.0.0)")
+        assert_true(dlg.cb_bind.currentData() is False, "Dropora Connect defaults to LAN IP bind scope (not 0.0.0.0)")
         port = dlg.server.server_address[1]
         host = dlg._lan_ip or "127.0.0.1"
         base = f"http://{host}:{port}"
@@ -297,7 +299,7 @@ def test_p0_1_watch_folder(tmp):
     ctrl._poll_watch_folders()
     ctrl._poll_watch_folders()
     ctrl._poll_watch_folders()
-    assert_true(len(dispatched) == 1, "Filee output in same_folder is NEVER re-triggered (anti-loop verified)")
+    assert_true(len(dispatched) == 1, "Dropora output in same_folder is NEVER re-triggered (anti-loop verified)")
 
     # 4. Paused rule (enabled=False) does not trigger
     ctrl.cfg["watch_folders"][0]["enabled"] = False

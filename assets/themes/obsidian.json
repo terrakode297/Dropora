@@ -1,0 +1,49 @@
+{
+  "name": "Obsidian Dark",
+  "label": {
+    "id": [
+      "Obsidian",
+      "Arang gelap, kontras tajam"
+    ],
+    "en": [
+      "Obsidian",
+      "Charcoal, crisp contrast"
+    ]
+  },
+  "order": 1,
+  "dark": {
+    "page": "#0E0F11",
+    "surface": "#17191C",
+    "surfaceAlt": "#212429",
+    "hover": "#2A2E34",
+    "border": "#363B43",
+    "accent": "#8B9DFF",
+    "text": "#F4F5F7",
+    "textSecondary": "#A9AFBA",
+    "danger": "#FF8A8A",
+    "warning": "#F2B84B",
+    "success": "#5BD6A0",
+    "accentSoft": "#353B57",
+    "accentFaint": "#252937"
+  },
+  "light": {
+    "page": "#ECEDEF",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#E4E6E9",
+    "hover": "#D9DCE0",
+    "border": "#B9BEC6",
+    "accent": "#3A4BC8",
+    "text": "#111315",
+    "textSecondary": "#4A5059",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#E1E4F7",
+    "accentFaint": "#F3F4FC"
+  },
+  "group": "modern",
+  "motion": {
+    "effect": "none",
+    "transition": "rise"
+  }
+}

@@ -6,14 +6,19 @@ from __future__ import absolute_import
 import json
 import re
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
 
 from PyQt5 import QtCore
 
+from .downloads import DownloadError, open_url
 
-APP_VERSION = "1.0.4"
-GITHUB_REPOSITORY = "Baihq297/Filee-Classic"
-SETUP_ASSET_NAMES = ("Filee_Classic_Setup.exe", "Filee_Win7_Setup.exe")
+
+APP_VERSION = "1.5.1"
+GITHUB_REPOSITORY = "terrakode297/Filee-Classic"
+SETUP_ASSET_NAMES = ("Dropora_Setup.exe",)
+
+
+class CheckError(ValueError):
+    """The message is a translation key."""
 
 
 def _version_tuple(value):
@@ -38,7 +43,7 @@ def is_valid_repository(repository):
 
 
 def parse_release(payload):
-    """Validate a GitHub release response and select the Filee setup asset."""
+    """Validate a GitHub release response and select the Dropora setup asset."""
     if not isinstance(payload, dict) or payload.get("draft") or payload.get("prerelease"):
         raise ValueError("No stable release found")
     version = str(payload.get("tag_name") or "").strip()
@@ -46,17 +51,25 @@ def parse_release(payload):
     release_url = str(payload.get("html_url") or "").strip()
     if not release_url.startswith("https://github.com/"):
         raise ValueError("Invalid release URL")
-    setup_url = ""
+    setup_url = setup_name = digest = sums_url = ""
     for asset in payload.get("assets", []):
-        if isinstance(asset, dict) and asset.get("name") in SETUP_ASSET_NAMES:
-            candidate = str(asset.get("browser_download_url") or "").strip()
-            if candidate.startswith("https://github.com/"):
-                setup_url = candidate
-                break
+        if not isinstance(asset, dict):
+            continue
+        candidate = str(asset.get("browser_download_url") or "").strip()
+        if not candidate.startswith("https://github.com/"):
+            continue
+        if asset.get("name") == "SHA256SUMS.txt":
+            sums_url = candidate
+        elif asset.get("name") in SETUP_ASSET_NAMES and not setup_url:
+            setup_url, setup_name = candidate, asset["name"]
+            digest = str(asset.get("digest") or "")
     return {
         "version": version.lstrip("vV"),
         "release_url": release_url,
         "setup_url": setup_url,
+        "setup_name": setup_name,
+        "sums_url": sums_url,
+        "digest": digest,
         "notes": str(payload.get("body") or "").strip(),
     }
 
@@ -67,24 +80,19 @@ def fetch_latest_release(repository, timeout=12):
     if not is_valid_repository(repo):
         raise ValueError("Update repository is not configured")
     url = "https://api.github.com/repos/{0}/releases/latest".format(repo)
-    req = Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "Filee-Classic-Updater"})
     try:
-        with urlopen(req, timeout=timeout) as response:
-            if response.getcode() != 200:
-                raise ValueError("Release service returned an unexpected response")
+        with open_url(url, timeout, {"Accept": "application/vnd.github+json"}) as response:
             raw = response.read(1024 * 1024 + 1)
     except HTTPError as exc:
-        if exc.code == 404:
-            raise ValueError("No public stable release was found")
-        raise ValueError("Could not reach the release service (HTTP {0})".format(exc.code))
-    except (URLError, OSError) as exc:
-        raise ValueError("Could not connect to the release service: {0}".format(exc))
-    if len(raw) > 1024 * 1024:
-        raise ValueError("Release information is too large")
+        raise CheckError("upd_none" if exc.code == 404 else "dl_http")
+    except (URLError, OSError, DownloadError):
+        raise CheckError("dl_network")
     try:
+        if len(raw) > 1024 * 1024:
+            raise ValueError("too large")
         payload = json.loads(raw.decode("utf-8"))
     except (ValueError, UnicodeError):
-        raise ValueError("Release information is invalid")
+        raise CheckError("upd_bad")
     return parse_release(payload)
 
 
@@ -99,5 +107,7 @@ class UpdateCheckWorker(QtCore.QThread):
     def run(self):
         try:
             self.completed.emit(fetch_latest_release(self.repository))
-        except Exception as exc:
+        except CheckError as exc:
             self.failed.emit(str(exc))
+        except Exception:
+            self.failed.emit("upd_bad")

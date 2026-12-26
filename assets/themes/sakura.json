@@ -1,0 +1,103 @@
+{
+  "name": "Sakura",
+  "label": {
+    "id": [
+      "Sakura",
+      "Merah muda musim semi"
+    ],
+    "en": [
+      "Sakura",
+      "Spring blossom pink"
+    ]
+  },
+  "group": "nature",
+  "order": 44,
+  "dark": {
+    "page": "#1D1219",
+    "surface": "#2B1D26",
+    "surfaceAlt": "#3B2934",
+    "hover": "#4D3B46",
+    "border": "#614555",
+    "accent": "#FF9EC4",
+    "text": "#FFF1F7",
+    "textSecondary": "#D9B8C8",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#623F4F",
+    "accentFaint": "#442C39",
+    "glass": {
+      "panel": "#362831",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#A83E6E",
+          0.06,
+          0.04,
+          0.62,
+          0.44000000000000006
+        ],
+        [
+          "#6A4A9A",
+          0.96,
+          0.1,
+          0.56,
+          0.36800000000000005
+        ],
+        [
+          "#C46A7E",
+          0.74,
+          1.02,
+          0.6,
+          0.336
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#FFF1F6",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#FCE3EC",
+    "hover": "#EAD0DA",
+    "border": "#EFC1D2",
+    "accent": "#AD1F5D",
+    "text": "#34131F",
+    "textSecondary": "#72475A",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#F3DDE7",
+    "accentFaint": "#FAF2F5",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#FFC2DA",
+          0.06,
+          0.04,
+          0.62,
+          0.6050000000000001
+        ],
+        [
+          "#FFE0EA",
+          0.96,
+          0.1,
+          0.56,
+          0.5060000000000001
+        ],
+        [
+          "#E6D0FF",
+          0.74,
+          1.02,
+          0.6,
+          0.462
+        ]
+      ]
+    }
+  },
+  "motion": {
+    "effect": "petals",
+    "transition": "slide"
+  }
+}

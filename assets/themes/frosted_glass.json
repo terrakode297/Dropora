@@ -1,0 +1,117 @@
+{
+  "name": "Frosted Glass",
+  "label": {
+    "id": [
+      "Frosted Glass",
+      "Kaca buram ala macOS"
+    ],
+    "en": [
+      "Frosted Glass",
+      "macOS-style frosted glass"
+    ]
+  },
+  "order": 0,
+  "dark": {
+    "page": "#14161F",
+    "surface": "#232735",
+    "surfaceAlt": "#2F3446",
+    "hover": "#3A4056",
+    "border": "#454C63",
+    "accent": "#5AA2FF",
+    "text": "#F2F4FA",
+    "textSecondary": "#B7BDD0",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#31476A",
+    "accentFaint": "#2A364D",
+    "glass": {
+      "panel": "#2A2F40",
+      "highlight": "#26FFFFFF",
+      "ambient": [
+        [
+          "#3B5BFF",
+          0.08,
+          0.05,
+          0.62,
+          0.55
+        ],
+        [
+          "#B04BE0",
+          0.95,
+          0.1,
+          0.55,
+          0.42
+        ],
+        [
+          "#0FA3A3",
+          0.75,
+          1.0,
+          0.6,
+          0.42
+        ],
+        [
+          "#E0567A",
+          0.15,
+          1.05,
+          0.45,
+          0.3
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#E9EDF6",
+    "surface": "#FBFCFF",
+    "surfaceAlt": "#EDF1F9",
+    "hover": "#E1E7F3",
+    "border": "#C6CEDF",
+    "accent": "#0A63D8",
+    "text": "#1A1E2B",
+    "textSecondary": "#4B5268",
+    "danger": "#B3261E",
+    "warning": "#8A5200",
+    "success": "#0B6B45",
+    "accentSoft": "#D7E5F9",
+    "accentFaint": "#EDF3FD",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#B3FFFFFF",
+      "ambient": [
+        [
+          "#7FB2FF",
+          0.05,
+          0.05,
+          0.62,
+          0.75
+        ],
+        [
+          "#D9A8FF",
+          0.95,
+          0.08,
+          0.55,
+          0.62
+        ],
+        [
+          "#8EE6DA",
+          0.8,
+          1.0,
+          0.6,
+          0.62
+        ],
+        [
+          "#FFC1C9",
+          0.12,
+          1.05,
+          0.48,
+          0.6
+        ]
+      ]
+    }
+  },
+  "group": "modern",
+  "motion": {
+    "effect": "drift",
+    "transition": "rise"
+  }
+}

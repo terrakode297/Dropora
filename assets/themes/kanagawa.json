@@ -1,0 +1,49 @@
+{
+  "name": "Kanagawa",
+  "label": {
+    "id": [
+      "Kanagawa",
+      "Ombak lukisan Jepang"
+    ],
+    "en": [
+      "Kanagawa",
+      "Japanese wave print"
+    ]
+  },
+  "group": "classic",
+  "order": 74,
+  "motion": {
+    "effect": "waves",
+    "transition": "fade"
+  },
+  "dark": {
+    "page": "#1F1F28",
+    "surface": "#2A2A37",
+    "surfaceAlt": "#363646",
+    "hover": "#454450",
+    "border": "#54546D",
+    "accent": "#7E9CD8",
+    "text": "#DCD7BA",
+    "textSecondary": "#C8C093",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#404861",
+    "accentFaint": "#34384A"
+  },
+  "light": {
+    "page": "#F2ECBC",
+    "surface": "#FBF7DC",
+    "surfaceAlt": "#E7DBA0",
+    "hover": "#D8CD99",
+    "border": "#D5CEA3",
+    "accent": "#3F5A8A",
+    "text": "#43434F",
+    "textSecondary": "#5F5C50",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#DFDFD0",
+    "accentFaint": "#F0EED7"
+  }
+}

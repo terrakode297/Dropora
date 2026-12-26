@@ -1,0 +1,103 @@
+{
+  "name": "Samudra",
+  "label": {
+    "id": [
+      "Samudra",
+      "Biru laut dalam"
+    ],
+    "en": [
+      "Samudra",
+      "Deep sea blue"
+    ]
+  },
+  "group": "nature",
+  "order": 40,
+  "dark": {
+    "page": "#07161F",
+    "surface": "#0F2430",
+    "surfaceAlt": "#183342",
+    "hover": "#2B4553",
+    "border": "#2F5568",
+    "accent": "#4FD8E0",
+    "text": "#ECFAFC",
+    "textSecondary": "#A8C8D1",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#20535E",
+    "accentFaint": "#173A45",
+    "glass": {
+      "panel": "#1B2F3A",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#0B5C8A",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#0FA3A3",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#123A6B",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#EAF6F8",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#DDEFF2",
+    "hover": "#CADDE0",
+    "border": "#B4D3DA",
+    "accent": "#00697A",
+    "text": "#08222B",
+    "textSecondary": "#3E5F69",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#D9E8EB",
+    "accentFaint": "#F0F6F7",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#9FE0EE",
+          0.06,
+          0.04,
+          0.62,
+          0.6050000000000001
+        ],
+        [
+          "#A9F0E0",
+          0.96,
+          0.1,
+          0.56,
+          0.5060000000000001
+        ],
+        [
+          "#B2D0FF",
+          0.74,
+          1.02,
+          0.6,
+          0.462
+        ]
+      ]
+    }
+  },
+  "motion": {
+    "effect": "bubbles",
+    "transition": "rise"
+  }
+}

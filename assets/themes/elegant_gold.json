@@ -1,0 +1,103 @@
+{
+  "name": "Elegan Emas",
+  "label": {
+    "id": [
+      "Elegan Emas",
+      "Hitam mewah beraksen emas"
+    ],
+    "en": [
+      "Elegan Emas",
+      "Luxury black with gold"
+    ]
+  },
+  "group": "elegant",
+  "order": 30,
+  "dark": {
+    "page": "#0F0E0C",
+    "surface": "#1B1916",
+    "surfaceAlt": "#28251F",
+    "hover": "#3B3831",
+    "border": "#4B4435",
+    "accent": "#D9B65C",
+    "text": "#F8F3E7",
+    "textSecondary": "#C2B79E",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#4C4228",
+    "accentFaint": "#322C1E",
+    "glass": {
+      "panel": "#262422",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#5A4518",
+          0.06,
+          0.04,
+          0.62,
+          0.44000000000000006
+        ],
+        [
+          "#2B2418",
+          0.96,
+          0.1,
+          0.56,
+          0.36800000000000005
+        ],
+        [
+          "#7A5C1E",
+          0.74,
+          1.02,
+          0.6,
+          0.336
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#F7F3EA",
+    "surface": "#FFFEFA",
+    "surfaceAlt": "#EFE8D8",
+    "hover": "#DDD6C6",
+    "border": "#D6C9A9",
+    "accent": "#7A5A12",
+    "text": "#231D10",
+    "textSecondary": "#5F543A",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#EBE5D7",
+    "accentFaint": "#F7F4EC",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#F0DDAE",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#F7ECD2",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#E8D3A0",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  },
+  "motion": {
+    "effect": "sparkles",
+    "transition": "fade"
+  }
+}

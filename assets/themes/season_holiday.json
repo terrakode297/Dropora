@@ -1,0 +1,103 @@
+{
+  "name": "Liburan Akhir Tahun",
+  "label": {
+    "id": [
+      "Liburan Akhir Tahun",
+      "Merah, hijau pinus, salju"
+    ],
+    "en": [
+      "Liburan Akhir Tahun",
+      "Red, pine green, snow"
+    ]
+  },
+  "group": "season",
+  "order": 81,
+  "motion": {
+    "effect": "snow",
+    "transition": "slide"
+  },
+  "dark": {
+    "page": "#0C1A14",
+    "surface": "#152A20",
+    "surfaceAlt": "#1F3A2D",
+    "hover": "#334B3F",
+    "border": "#3D6350",
+    "accent": "#FF7A7A",
+    "text": "#FBF8F1",
+    "textSecondary": "#B8CFC1",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#523F37",
+    "accentFaint": "#31342B",
+    "glass": {
+      "panel": "#21352B",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#14603C",
+          0.06,
+          0.04,
+          0.62,
+          0.44000000000000006
+        ],
+        [
+          "#A11D2B",
+          0.96,
+          0.1,
+          0.56,
+          0.36800000000000005
+        ],
+        [
+          "#C79A2B",
+          0.74,
+          1.02,
+          0.6,
+          0.336
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#F6F3EC",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#EBEEE4",
+    "hover": "#D8DCD2",
+    "border": "#CBD3C1",
+    "accent": "#A3182A",
+    "text": "#17231B",
+    "textSecondary": "#4D5D50",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#F1DCDF",
+    "accentFaint": "#F9F1F2",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#C6E2CB",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#F7C7C6",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#F6E5B5",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  }
+}

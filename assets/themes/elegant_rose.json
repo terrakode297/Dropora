@@ -1,0 +1,103 @@
+{
+  "name": "Rose Gold",
+  "label": {
+    "id": [
+      "Rose Gold",
+      "Merah muda dan tembaga"
+    ],
+    "en": [
+      "Rose Gold",
+      "Soft pink and copper"
+    ]
+  },
+  "group": "elegant",
+  "order": 31,
+  "dark": {
+    "page": "#1C1417",
+    "surface": "#2A1F23",
+    "surfaceAlt": "#392B30",
+    "hover": "#4B3D41",
+    "border": "#5F474F",
+    "accent": "#F2A7A0",
+    "text": "#FDF2F1",
+    "textSecondary": "#D3B9BC",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#5E4244",
+    "accentFaint": "#422F32",
+    "glass": {
+      "panel": "#352A2E",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#8E4A55",
+          0.06,
+          0.04,
+          0.62,
+          0.49500000000000005
+        ],
+        [
+          "#A86A4A",
+          0.96,
+          0.1,
+          0.56,
+          0.41400000000000003
+        ],
+        [
+          "#5A3048",
+          0.74,
+          1.02,
+          0.6,
+          0.378
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#FBF1F0",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#F6E5E3",
+    "hover": "#E4D3D1",
+    "border": "#E3C6C3",
+    "accent": "#A23B4A",
+    "text": "#321A1E",
+    "textSecondary": "#6E4B50",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#F1E2E4",
+    "accentFaint": "#F9F3F4",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#FFC9C4",
+          0.06,
+          0.04,
+          0.62,
+          0.6050000000000001
+        ],
+        [
+          "#FFE0CC",
+          0.96,
+          0.1,
+          0.56,
+          0.5060000000000001
+        ],
+        [
+          "#F5C6DA",
+          0.74,
+          1.02,
+          0.6,
+          0.462
+        ]
+      ]
+    }
+  },
+  "motion": {
+    "effect": "petals",
+    "transition": "fade"
+  }
+}

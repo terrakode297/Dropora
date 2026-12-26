@@ -1,0 +1,103 @@
+{
+  "name": "Aurora",
+  "label": {
+    "id": [
+      "Aurora",
+      "Cahaya kutub hijau ungu"
+    ],
+    "en": [
+      "Aurora",
+      "Green and violet polar light"
+    ]
+  },
+  "group": "nature",
+  "order": 43,
+  "dark": {
+    "page": "#0A1220",
+    "surface": "#142033",
+    "surfaceAlt": "#1E2D46",
+    "hover": "#313F56",
+    "border": "#3B5072",
+    "accent": "#5EF0C0",
+    "text": "#EFFAF8",
+    "textSecondary": "#AFC4D2",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#275658",
+    "accentFaint": "#1D3944",
+    "glass": {
+      "panel": "#202B3D",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#14B88A",
+          0.06,
+          0.04,
+          0.62,
+          0.49500000000000005
+        ],
+        [
+          "#7C3AED",
+          0.96,
+          0.1,
+          0.56,
+          0.41400000000000003
+        ],
+        [
+          "#1E6FD9",
+          0.74,
+          1.02,
+          0.6,
+          0.378
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#EDF6F8",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#E0EDF1",
+    "hover": "#CDDADF",
+    "border": "#B9CFD8",
+    "accent": "#00695A",
+    "text": "#0D1F2B",
+    "textSecondary": "#425A68",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#D9E8E6",
+    "accentFaint": "#F0F6F5",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#A4F0D6",
+          0.06,
+          0.04,
+          0.62,
+          0.6050000000000001
+        ],
+        [
+          "#D5BEFF",
+          0.96,
+          0.1,
+          0.56,
+          0.5060000000000001
+        ],
+        [
+          "#AED2FF",
+          0.74,
+          1.02,
+          0.6,
+          0.462
+        ]
+      ]
+    }
+  },
+  "motion": {
+    "effect": "drift",
+    "transition": "fade"
+  }
+}

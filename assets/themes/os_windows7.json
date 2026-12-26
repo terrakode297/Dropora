@@ -1,0 +1,103 @@
+{
+  "name": "Gaya Windows 7",
+  "label": {
+    "id": [
+      "Gaya Windows 7",
+      "Kaca Aero biru langit"
+    ],
+    "en": [
+      "Gaya Windows 7",
+      "Sky blue Aero glass"
+    ]
+  },
+  "group": "system",
+  "order": 52,
+  "motion": {
+    "effect": "rays",
+    "transition": "fade"
+  },
+  "dark": {
+    "page": "#0B2239",
+    "surface": "#143452",
+    "surfaceAlt": "#1D4266",
+    "hover": "#305374",
+    "border": "#3F6E99",
+    "accent": "#7CC4F5",
+    "text": "#F4FAFF",
+    "textSecondary": "#B9D2E6",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#2F597C",
+    "accentFaint": "#204566",
+    "glass": {
+      "panel": "#203E5B",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#2E7FC0",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#58B6E8",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#1C5E92",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#D9E8F5",
+    "surface": "#FBFDFF",
+    "surfaceAlt": "#E8F1FA",
+    "hover": "#D4DFE9",
+    "border": "#A9C4DD",
+    "accent": "#1A5C9A",
+    "text": "#0F2438",
+    "textSecondary": "#41586D",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#D9E5F0",
+    "accentFaint": "#EEF3F9",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#8EC5EE",
+          0.06,
+          0.04,
+          0.62,
+          0.66
+        ],
+        [
+          "#C8E9FA",
+          0.96,
+          0.1,
+          0.56,
+          0.552
+        ],
+        [
+          "#A6D3C9",
+          0.74,
+          1.02,
+          0.6,
+          0.504
+        ]
+      ]
+    }
+  }
+}

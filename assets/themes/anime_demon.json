@@ -1,0 +1,103 @@
+{
+  "name": "Pemburu Malam",
+  "label": {
+    "id": [
+      "Pemburu Malam",
+      "Kabut hijau dan bulan merah"
+    ],
+    "en": [
+      "Pemburu Malam",
+      "Green mist, red moon"
+    ]
+  },
+  "group": "anime",
+  "order": 44,
+  "motion": {
+    "effect": "fog",
+    "transition": "glitch"
+  },
+  "dark": {
+    "page": "#0A1312",
+    "surface": "#13201E",
+    "surfaceAlt": "#1D2E2B",
+    "hover": "#30403D",
+    "border": "#3A5651",
+    "accent": "#4FE0B5",
+    "text": "#EEFAF6",
+    "textSecondary": "#A9C7BF",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#235245",
+    "accentFaint": "#1A3730",
+    "glass": {
+      "panel": "#1F2B29",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#0F6A57",
+          0.06,
+          0.04,
+          0.62,
+          0.49500000000000005
+        ],
+        [
+          "#7A1420",
+          0.96,
+          0.1,
+          0.56,
+          0.41400000000000003
+        ],
+        [
+          "#16463C",
+          0.74,
+          1.02,
+          0.6,
+          0.378
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#EDF6F3",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#DFEEE9",
+    "hover": "#CCDCD7",
+    "border": "#B4D2C9",
+    "accent": "#006650",
+    "text": "#0B211C",
+    "textSecondary": "#40605A",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#D9E8E5",
+    "accentFaint": "#F0F6F4",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#A6E3D1",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#F6BFC1",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#C6ECE0",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  }
+}

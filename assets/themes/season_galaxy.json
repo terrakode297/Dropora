@@ -1,0 +1,103 @@
+{
+  "name": "Galaksi",
+  "label": {
+    "id": [
+      "Galaksi",
+      "Nebula dan bintang"
+    ],
+    "en": [
+      "Galaksi",
+      "Nebula and stars"
+    ]
+  },
+  "group": "season",
+  "order": 84,
+  "motion": {
+    "effect": "stars",
+    "transition": "zoom"
+  },
+  "dark": {
+    "page": "#090A1A",
+    "surface": "#14152C",
+    "surfaceAlt": "#1F2040",
+    "hover": "#323351",
+    "border": "#3F4178",
+    "accent": "#A5A0FF",
+    "text": "#F5F4FF",
+    "textSecondary": "#B5B5DB",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#3A3963",
+    "accentFaint": "#252645",
+    "glass": {
+      "panel": "#202137",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#5A2BC2",
+          0.06,
+          0.04,
+          0.62,
+          0.49500000000000005
+        ],
+        [
+          "#1C5BD6",
+          0.96,
+          0.1,
+          0.56,
+          0.41400000000000003
+        ],
+        [
+          "#C2347E",
+          0.74,
+          1.02,
+          0.6,
+          0.378
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#F0F0FB",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#E4E4F6",
+    "hover": "#D1D1E4",
+    "border": "#C2C2E4",
+    "accent": "#4B3FB8",
+    "text": "#14142E",
+    "textSecondary": "#4F4F75",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#E4E2F4",
+    "accentFaint": "#F4F3FB",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#C9C0FF",
+          0.06,
+          0.04,
+          0.62,
+          0.6050000000000001
+        ],
+        [
+          "#B8D3FF",
+          0.96,
+          0.1,
+          0.56,
+          0.5060000000000001
+        ],
+        [
+          "#FBC6E3",
+          0.74,
+          1.02,
+          0.6,
+          0.462
+        ]
+      ]
+    }
+  }
+}

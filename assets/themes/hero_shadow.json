@@ -1,0 +1,76 @@
+{
+  "name": "Macan Bayangan",
+  "label": {
+    "id": [
+      "Macan Bayangan",
+      "Hitam pekat, nadi ungu"
+    ],
+    "en": [
+      "Macan Bayangan",
+      "Black with violet pulse"
+    ]
+  },
+  "group": "hero",
+  "order": 29,
+  "motion": {
+    "effect": "pulse",
+    "transition": "glitch"
+  },
+  "dark": {
+    "page": "#09080D",
+    "surface": "#151320",
+    "surfaceAlt": "#201D30",
+    "hover": "#333043",
+    "border": "#413B60",
+    "accent": "#B18CFF",
+    "text": "#F6F3FF",
+    "textSecondary": "#B6AECF",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#3E325A",
+    "accentFaint": "#28223B",
+    "glass": {
+      "panel": "#211F2B",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#3E1F8A",
+          0.06,
+          0.04,
+          0.62,
+          0.44000000000000006
+        ],
+        [
+          "#1C1838",
+          0.96,
+          0.1,
+          0.56,
+          0.36800000000000005
+        ],
+        [
+          "#6B3FD1",
+          0.74,
+          1.02,
+          0.6,
+          0.336
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#F1EFF7",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#E5E1F0",
+    "hover": "#D2CEDD",
+    "border": "#C5BDDB",
+    "accent": "#5427A8",
+    "text": "#15101F",
+    "textSecondary": "#514A66",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#E5DFF2",
+    "accentFaint": "#F5F2FA"
+  }
+}

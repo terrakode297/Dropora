@@ -77,7 +77,7 @@ def main():
         dash = mw.MainDashboardWindow(cfg, [], pal)
         for p_idx in range(dash.stack.count()):
             dash._switch_page(p_idx)
-        assert_true(dash.stack.count() == 8, "MainDashboardWindow renders all 8 pages cleanly")
+        assert_true(dash.stack.count() == 9, "MainDashboardWindow renders all 9 pages cleanly")
         dash.close()
 
         donut = dm.DonutMenuWidget(pal)
@@ -86,7 +86,7 @@ def main():
 
         pdf_p = os.path.join(tmp, "ui_test.pdf")
         doc = fitz.open()
-        doc.new_page().insert_text((40, 40), "Hello Filee Classic")
+        doc.new_page().insert_text((40, 40), "Hello Dropora")
         doc.save(pdf_p)
         doc.close()
 

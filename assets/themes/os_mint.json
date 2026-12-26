@@ -1,0 +1,49 @@
+{
+  "name": "Gaya Linux Mint",
+  "label": {
+    "id": [
+      "Gaya Linux Mint",
+      "Hijau mint segar"
+    ],
+    "en": [
+      "Gaya Linux Mint",
+      "Fresh mint green"
+    ]
+  },
+  "group": "system",
+  "order": 58,
+  "motion": {
+    "effect": "leaves",
+    "transition": "slide"
+  },
+  "dark": {
+    "page": "#222526",
+    "surface": "#2C3031",
+    "surfaceAlt": "#373C3D",
+    "hover": "#484D4D",
+    "border": "#4F5657",
+    "accent": "#5FCB7D",
+    "text": "#F3F5F3",
+    "textSecondary": "#B9C2BD",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#395845",
+    "accentFaint": "#32433A"
+  },
+  "light": {
+    "page": "#F0F3F1",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#E5EBE7",
+    "hover": "#D3D9D5",
+    "border": "#C5D0C9",
+    "accent": "#1F7A3A",
+    "text": "#1C221E",
+    "textSecondary": "#52605A",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#DDEBE1",
+    "accentFaint": "#F2F7F3"
+  }
+}

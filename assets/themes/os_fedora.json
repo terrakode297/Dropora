@@ -1,0 +1,103 @@
+{
+  "name": "Gaya Fedora",
+  "label": {
+    "id": [
+      "Gaya Fedora",
+      "Biru pekat terbuka"
+    ],
+    "en": [
+      "Gaya Fedora",
+      "Deep open blue"
+    ]
+  },
+  "group": "system",
+  "order": 59,
+  "motion": {
+    "effect": "constellation",
+    "transition": "rise"
+  },
+  "dark": {
+    "page": "#0F1B2E",
+    "surface": "#182842",
+    "surfaceAlt": "#223555",
+    "hover": "#354664",
+    "border": "#3D5580",
+    "accent": "#73A9F2",
+    "text": "#F2F6FD",
+    "textSecondary": "#B2C2DB",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#304A70",
+    "accentFaint": "#233757",
+    "glass": {
+      "panel": "#24334B",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#294172",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#3C6EB4",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#1B2B4D",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#EEF3FB",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#E2EAF6",
+    "hover": "#CFD8E5",
+    "border": "#BECDE4",
+    "accent": "#294172",
+    "text": "#14203A",
+    "textSecondary": "#4B5B78",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#DFE2EA",
+    "accentFaint": "#F2F4F7",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#B7CEEF",
+          0.06,
+          0.04,
+          0.62,
+          0.6050000000000001
+        ],
+        [
+          "#D5DDF6",
+          0.96,
+          0.1,
+          0.56,
+          0.5060000000000001
+        ],
+        [
+          "#BFE0F2",
+          0.74,
+          1.02,
+          0.6,
+          0.462
+        ]
+      ]
+    }
+  }
+}

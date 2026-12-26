@@ -1,0 +1,103 @@
+{
+  "name": "Cyberpunk",
+  "label": {
+    "id": [
+      "Cyberpunk",
+      "Kuning neon dan sian"
+    ],
+    "en": [
+      "Cyberpunk",
+      "Neon yellow and cyan"
+    ]
+  },
+  "group": "neon",
+  "order": 10,
+  "dark": {
+    "page": "#0B0A14",
+    "surface": "#17142A",
+    "surfaceAlt": "#231E3D",
+    "hover": "#36324E",
+    "border": "#4A3F78",
+    "accent": "#FCEE0A",
+    "text": "#F4F7FF",
+    "textSecondary": "#B4B2D6",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#534D22",
+    "accentFaint": "#322E26",
+    "glass": {
+      "panel": "#232035",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#FF2A6D",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#05D9E8",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#7A04EB",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#EEF0F6",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#E7E9F3",
+    "hover": "#D4D6E0",
+    "border": "#BFC3DA",
+    "accent": "#C4004F",
+    "text": "#14121F",
+    "textSecondary": "#4C4A66",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#F6D9E5",
+    "accentFaint": "#FBF0F4",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#FF8FB6",
+          0.06,
+          0.04,
+          0.62,
+          0.66
+        ],
+        [
+          "#7DEBF4",
+          0.96,
+          0.1,
+          0.56,
+          0.552
+        ],
+        [
+          "#FCEE7A",
+          0.74,
+          1.02,
+          0.6,
+          0.504
+        ]
+      ]
+    }
+  },
+  "motion": {
+    "effect": "scan",
+    "transition": "glitch"
+  }
+}

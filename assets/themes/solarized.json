@@ -1,0 +1,49 @@
+{
+  "name": "Solarized",
+  "label": {
+    "id": [
+      "Solarized",
+      "Presisi untuk mata"
+    ],
+    "en": [
+      "Solarized",
+      "Precise, easy on eyes"
+    ]
+  },
+  "group": "classic",
+  "order": 75,
+  "motion": {
+    "effect": "none",
+    "transition": "fade"
+  },
+  "dark": {
+    "page": "#002B36",
+    "surface": "#073642",
+    "surfaceAlt": "#0F4350",
+    "hover": "#23525C",
+    "border": "#2B5D69",
+    "accent": "#2AA198",
+    "text": "#EEE8D5",
+    "textSecondary": "#A5B3B3",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#105258",
+    "accentFaint": "#0B434C"
+  },
+  "light": {
+    "page": "#FDF6E3",
+    "surface": "#FFFDF5",
+    "surfaceAlt": "#EEE8D5",
+    "hover": "#DDD9C9",
+    "border": "#D3CCB6",
+    "accent": "#1B6CA8",
+    "text": "#2F444C",
+    "textSecondary": "#56676E",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#DDE7E9",
+    "accentFaint": "#F1F4F0"
+  }
+}

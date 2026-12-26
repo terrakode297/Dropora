@@ -29,7 +29,7 @@ def _safe_name(stem, extension):
     cleaned = "".join("_" if ch in invalid or ord(ch) < 32 else ch for ch in str(stem or ""))
     cleaned = cleaned.rstrip(" .")
     if not cleaned:
-        cleaned = "Filee"
+        cleaned = "Dropora"
     if cleaned.split(".", 1)[0].upper() in {
         "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
         "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",

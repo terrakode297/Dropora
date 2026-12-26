@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-Structured Rotating Crash & Activity Logger for Filee Classic.
-- Writes UTF-8 rotating logs to DATA_DIR/filee.log (2 MB x 3 backups) ONLY when STORAGE_WRITABLE is True.
+Structured Rotating Crash & Activity Logger for Dropora.
+- Writes UTF-8 rotating logs to DATA_DIR/dropora.log (2 MB x 3 backups) ONLY when STORAGE_WRITABLE is True.
 - Installs sys.excepthook and threading.excepthook to capture unhandled crashes automatically.
-- Redacts sensitive patterns (passwords, Filee Connect tokens/PINs) before writing to disk.
+- Redacts sensitive patterns (passwords, Dropora Connect tokens/PINs) before writing to disk.
 Strictly Python 3.8 compatible.
 """
 
@@ -29,7 +29,7 @@ _SECRET_PATTERNS = [
 
 
 class _SecretRedactingFilter(logging.Filter):
-    """Prevents accidental leakage of tokens, PINs, or CLI password switches into filee.log."""
+    """Prevents accidental leakage of tokens, PINs, or CLI password switches into dropora.log."""
     def filter(self, record):
         try:
             msg = record.getMessage()
@@ -45,12 +45,12 @@ class _SecretRedactingFilter(logging.Filter):
 
 
 def get_log_path():
-    return os.path.join(_wc.DATA_DIR, "filee.log")
+    return os.path.join(_wc.DATA_DIR, "dropora.log")
 
 
 def init_logging(force_reinit=False):
     """
-    Initializes rotating file logging to DATA_DIR/filee.log when storage is writable.
+    Initializes rotating file logging to DATA_DIR/dropora.log when storage is writable.
     Safe in read-only portable mode: attaches a NullHandler instead of failing or falling back.
     """
     global _INITIALIZED

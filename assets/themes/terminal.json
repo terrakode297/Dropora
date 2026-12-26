@@ -1,0 +1,76 @@
+{
+  "name": "Matrix Terminal",
+  "label": {
+    "id": [
+      "Matrix Terminal",
+      "Hijau fosfor di layar hitam"
+    ],
+    "en": [
+      "Matrix Terminal",
+      "Phosphor green on black"
+    ]
+  },
+  "group": "neon",
+  "order": 12,
+  "dark": {
+    "page": "#050B07",
+    "surface": "#0C1710",
+    "surfaceAlt": "#14251A",
+    "hover": "#26382C",
+    "border": "#25472F",
+    "accent": "#3DFF7C",
+    "text": "#DDFBE5",
+    "textSecondary": "#93C7A2",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#19532C",
+    "accentFaint": "#12331D",
+    "glass": {
+      "panel": "#18231C",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#0B5A2A",
+          0.06,
+          0.04,
+          0.62,
+          0.49500000000000005
+        ],
+        [
+          "#04351E",
+          0.96,
+          0.1,
+          0.56,
+          0.41400000000000003
+        ],
+        [
+          "#0E7A42",
+          0.74,
+          1.02,
+          0.6,
+          0.378
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#EDF5EF",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#E3EFE6",
+    "hover": "#D0DCD3",
+    "border": "#B9D2C0",
+    "accent": "#0A6B31",
+    "text": "#0B1F12",
+    "textSecondary": "#40604A",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#DAE9E0",
+    "accentFaint": "#F0F6F3"
+  },
+  "motion": {
+    "effect": "matrix",
+    "transition": "glitch"
+  }
+}

@@ -1,0 +1,103 @@
+{
+  "name": "Kedai Kopi",
+  "label": {
+    "id": [
+      "Kedai Kopi",
+      "Cokelat hangat dan uap"
+    ],
+    "en": [
+      "Kedai Kopi",
+      "Warm brown and steam"
+    ]
+  },
+  "group": "season",
+  "order": 85,
+  "motion": {
+    "effect": "fog",
+    "transition": "fade"
+  },
+  "dark": {
+    "page": "#1B1411",
+    "surface": "#29201B",
+    "surfaceAlt": "#372C25",
+    "hover": "#493E37",
+    "border": "#5C4B40",
+    "accent": "#E0AC7A",
+    "text": "#FAF2EA",
+    "textSecondary": "#CBB8A8",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#594434",
+    "accentFaint": "#3F3126",
+    "glass": {
+      "panel": "#342B26",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#6B4226",
+          0.06,
+          0.04,
+          0.62,
+          0.44000000000000006
+        ],
+        [
+          "#4A3426",
+          0.96,
+          0.1,
+          0.56,
+          0.36800000000000005
+        ],
+        [
+          "#8A5A34",
+          0.74,
+          1.02,
+          0.6,
+          0.336
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#F5EDE4",
+    "surface": "#FFFCF8",
+    "surfaceAlt": "#ECE0D3",
+    "hover": "#DBCEC2",
+    "border": "#D3BFAB",
+    "accent": "#7A4317",
+    "text": "#2A1D14",
+    "textSecondary": "#645143",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#EBE0D6",
+    "accentFaint": "#F7F1EA",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#EACFB4",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#F4E3D0",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#DFC1A3",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  }
+}

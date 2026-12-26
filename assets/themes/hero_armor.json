@@ -1,0 +1,103 @@
+{
+  "name": "Zirah Emas",
+  "label": {
+    "id": [
+      "Zirah Emas",
+      "Merah marun dan emas"
+    ],
+    "en": [
+      "Zirah Emas",
+      "Crimson and gold"
+    ]
+  },
+  "group": "hero",
+  "order": 22,
+  "dark": {
+    "page": "#1A0808",
+    "surface": "#2B1010",
+    "surfaceAlt": "#3C1919",
+    "hover": "#4E2D2C",
+    "border": "#6B3030",
+    "accent": "#FFC247",
+    "text": "#FFF4EA",
+    "textSecondary": "#DDB9AE",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#623E1E",
+    "accentFaint": "#442517",
+    "glass": {
+      "panel": "#361C1C",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#B3151B",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#E88A00",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#5E0B12",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#FBF0EA",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#F6E3DA",
+    "hover": "#E4D0C7",
+    "border": "#E0BFB0",
+    "accent": "#A3161B",
+    "text": "#2B0D0B",
+    "textSecondary": "#6A443B",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#F1DCDD",
+    "accentFaint": "#F9F1F1",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#FFB0A0",
+          0.06,
+          0.04,
+          0.62,
+          0.6050000000000001
+        ],
+        [
+          "#FFDB94",
+          0.96,
+          0.1,
+          0.56,
+          0.5060000000000001
+        ],
+        [
+          "#F9C0B4",
+          0.74,
+          1.02,
+          0.6,
+          0.462
+        ]
+      ]
+    }
+  },
+  "motion": {
+    "effect": "embers",
+    "transition": "zoom"
+  }
+}

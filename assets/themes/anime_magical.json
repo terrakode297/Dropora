@@ -1,0 +1,103 @@
+{
+  "name": "Gadis Penyihir",
+  "label": {
+    "id": [
+      "Gadis Penyihir",
+      "Pita pastel dan bintang"
+    ],
+    "en": [
+      "Gadis Penyihir",
+      "Pastel ribbons and stars"
+    ]
+  },
+  "group": "anime",
+  "order": 41,
+  "motion": {
+    "effect": "sparkles",
+    "transition": "zoom"
+  },
+  "dark": {
+    "page": "#211329",
+    "surface": "#311E3D",
+    "surfaceAlt": "#422B51",
+    "hover": "#533D60",
+    "border": "#6F4C85",
+    "accent": "#FF9EDB",
+    "text": "#FFF3FC",
+    "textSecondary": "#DBBCE0",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#673F66",
+    "accentFaint": "#4A2D50",
+    "glass": {
+      "panel": "#3B2947",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#C44B9B",
+          0.06,
+          0.04,
+          0.62,
+          0.44000000000000006
+        ],
+        [
+          "#6B5BE0",
+          0.96,
+          0.1,
+          0.56,
+          0.36800000000000005
+        ],
+        [
+          "#E88AC0",
+          0.74,
+          1.02,
+          0.6,
+          0.336
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#FFF0FA",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#FBE1F3",
+    "hover": "#E9CEE1",
+    "border": "#F0BFE0",
+    "accent": "#A8187A",
+    "text": "#331129",
+    "textSecondary": "#74456A",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#F2DCEB",
+    "accentFaint": "#FAF1F7",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#FFC0E8",
+          0.06,
+          0.04,
+          0.62,
+          0.66
+        ],
+        [
+          "#D3C6FF",
+          0.96,
+          0.1,
+          0.56,
+          0.552
+        ],
+        [
+          "#FFE3B8",
+          0.74,
+          1.02,
+          0.6,
+          0.504
+        ]
+      ]
+    }
+  }
+}

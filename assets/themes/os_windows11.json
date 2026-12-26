@@ -1,0 +1,103 @@
+{
+  "name": "Gaya Windows 11",
+  "label": {
+    "id": [
+      "Gaya Windows 11",
+      "Mica dan biru Windows"
+    ],
+    "en": [
+      "Gaya Windows 11",
+      "Mica with Windows blue"
+    ]
+  },
+  "group": "system",
+  "order": 50,
+  "motion": {
+    "effect": "drift",
+    "transition": "rise"
+  },
+  "dark": {
+    "page": "#202020",
+    "surface": "#2B2B2B",
+    "surfaceAlt": "#333333",
+    "hover": "#454545",
+    "border": "#4A4A4A",
+    "accent": "#60CDFF",
+    "text": "#FFFFFF",
+    "textSecondary": "#C5C5C5",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#395562",
+    "accentFaint": "#313E44",
+    "glass": {
+      "panel": "#363636",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#1F4E79",
+          0.06,
+          0.04,
+          0.62,
+          0.385
+        ],
+        [
+          "#3B3B52",
+          0.96,
+          0.1,
+          0.56,
+          0.322
+        ],
+        [
+          "#24506B",
+          0.74,
+          1.02,
+          0.6,
+          0.294
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#F3F3F3",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#F0F0F0",
+    "hover": "#DDDDDD",
+    "border": "#D6D6D6",
+    "accent": "#005FB8",
+    "text": "#1B1B1B",
+    "textSecondary": "#5A5A5A",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#D9E7F4",
+    "accentFaint": "#F0F5FB",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#CFE4F7",
+          0.06,
+          0.04,
+          0.62,
+          0.6050000000000001
+        ],
+        [
+          "#E3DDF2",
+          0.96,
+          0.1,
+          0.56,
+          0.5060000000000001
+        ],
+        [
+          "#D6EEF7",
+          0.74,
+          1.02,
+          0.6,
+          0.462
+        ]
+      ]
+    }
+  }
+}

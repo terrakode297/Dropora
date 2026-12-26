@@ -6,7 +6,7 @@ a = Analysis(
     pathex=[],
     binaries=[],
     datas=[
-        ('dist/Filee_Win7.exe', 'payload'),
+        ('dist/Dropora', 'payload/app'),
         ('README.md', 'payload'),
         ('LICENSE', 'payload'),
         ('THIRD_PARTY_NOTICES.md', 'payload'),
@@ -29,7 +29,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='Filee_Win7_Setup',
+    name='Dropora_Setup',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

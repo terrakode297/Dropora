@@ -5,8 +5,8 @@ import hashlib
 
 
 FILES = (
-    ("dist/Filee_Classic_Setup.exe", "Filee_Classic_Setup.exe"),
-    ("dist/Filee_Win7/Filee_Win7.exe", "Filee_Win7.exe"),
+    ("dist/Dropora_Setup.exe", "Dropora_Setup.exe"),
+    ("dist/Dropora/Dropora.exe", "Dropora.exe"),
 )
 
 

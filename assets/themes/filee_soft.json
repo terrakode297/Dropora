@@ -35,5 +35,9 @@
     "warning": "#EF9F27",
     "danger": "#F09595",
     "error": "#F09595"
+  },
+  "motion": {
+    "effect": "none",
+    "transition": "rise"
   }
 }

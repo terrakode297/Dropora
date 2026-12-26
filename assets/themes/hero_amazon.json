@@ -1,0 +1,103 @@
+{
+  "name": "Putri Pejuang",
+  "label": {
+    "id": [
+      "Putri Pejuang",
+      "Merah, emas, dan biru"
+    ],
+    "en": [
+      "Putri Pejuang",
+      "Red, gold and blue"
+    ]
+  },
+  "group": "hero",
+  "order": 31,
+  "motion": {
+    "effect": "rays",
+    "transition": "rise"
+  },
+  "dark": {
+    "page": "#170A17",
+    "surface": "#291325",
+    "surfaceAlt": "#3B1C33",
+    "hover": "#4D3044",
+    "border": "#6C3D58",
+    "accent": "#FFC94D",
+    "text": "#FFF5EC",
+    "textSecondary": "#DDB8C2",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#61422F",
+    "accentFaint": "#43292A",
+    "glass": {
+      "panel": "#341F30",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#B5172F",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#D79A10",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#2243A0",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#FCF1F0",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#F7E3E2",
+    "hover": "#E5D0D0",
+    "border": "#E6BFC0",
+    "accent": "#A01530",
+    "text": "#2D0E18",
+    "textSecondary": "#6A424C",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#F1DCE0",
+    "accentFaint": "#F9F1F3",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#FFB3B5",
+          0.06,
+          0.04,
+          0.62,
+          0.6050000000000001
+        ],
+        [
+          "#FFE1A0",
+          0.96,
+          0.1,
+          0.56,
+          0.5060000000000001
+        ],
+        [
+          "#B9C8F7",
+          0.74,
+          1.02,
+          0.6,
+          0.462
+        ]
+      ]
+    }
+  }
+}

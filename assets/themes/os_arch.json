@@ -1,0 +1,49 @@
+{
+  "name": "Gaya Arch",
+  "label": {
+    "id": [
+      "Gaya Arch",
+      "Minimal dan biru sian"
+    ],
+    "en": [
+      "Gaya Arch",
+      "Minimal cyan blue"
+    ]
+  },
+  "group": "system",
+  "order": 60,
+  "motion": {
+    "effect": "grid",
+    "transition": "wipe"
+  },
+  "dark": {
+    "page": "#0F1418",
+    "surface": "#182026",
+    "surfaceAlt": "#222C34",
+    "hover": "#353E46",
+    "border": "#3C4B57",
+    "accent": "#3FB4EE",
+    "text": "#F1F6F9",
+    "textSecondary": "#ABBBC6",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#22465A",
+    "accentFaint": "#1D323E"
+  },
+  "light": {
+    "page": "#EDF1F4",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#E1E8ED",
+    "hover": "#CED5DA",
+    "border": "#BCC9D2",
+    "accent": "#0F6A9E",
+    "text": "#12191F",
+    "textSecondary": "#4A5963",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#DBE9F0",
+    "accentFaint": "#F1F6F9"
+  }
+}

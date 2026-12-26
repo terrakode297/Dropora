@@ -1,0 +1,49 @@
+{
+  "name": "Gruvbox",
+  "label": {
+    "id": [
+      "Gruvbox",
+      "Retro hangat"
+    ],
+    "en": [
+      "Gruvbox",
+      "Warm retro"
+    ]
+  },
+  "group": "classic",
+  "order": 71,
+  "motion": {
+    "effect": "none",
+    "transition": "slide"
+  },
+  "dark": {
+    "page": "#282828",
+    "surface": "#32302F",
+    "surfaceAlt": "#3C3836",
+    "hover": "#4C4741",
+    "border": "#504945",
+    "accent": "#FE8019",
+    "text": "#EBDBB2",
+    "textSecondary": "#BDAE93",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#674529",
+    "accentFaint": "#4A3A2C"
+  },
+  "light": {
+    "page": "#FBF1C7",
+    "surface": "#FFF8DC",
+    "surfaceAlt": "#EBDBB2",
+    "hover": "#DBCCA7",
+    "border": "#D5C4A1",
+    "accent": "#AF3A03",
+    "text": "#3C3836",
+    "textSecondary": "#665C54",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#F3DBBB",
+    "accentFaint": "#FAEDCF"
+  }
+}

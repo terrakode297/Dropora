@@ -12,11 +12,11 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtGui import QPixmap, QIcon, QFont
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
 
-APP_NAME = "Filee for Windows 7"
-APP_VERSION = "2.6.0"
-APP_PUBLISHER = "Filee Portable Edition"
-EXE_NAME = "Filee_Win7.exe"
-UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Filee_Win7"
+APP_NAME = "Dropora"
+APP_VERSION = "1.5.1"
+APP_PUBLISHER = "Dropora"
+EXE_NAME = "Dropora.exe"
+UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Dropora"
 
 
 def resource_path(rel_path):
@@ -57,7 +57,7 @@ class InstallWorker(QThread):
 
     def run(self):
         try:
-            self.progress.emit(10, "Closing running instances of Filee...")
+            self.progress.emit(10, "Closing running instances of Dropora...")
             subprocess.run(
                 ["taskkill", "/F", "/IM", EXE_NAME],
                 stdout=subprocess.DEVNULL,
@@ -71,11 +71,23 @@ class InstallWorker(QThread):
             os.makedirs(assets_dst, exist_ok=True)
 
             self.progress.emit(45, f"Copying {EXE_NAME}...")
-            src_exe = resource_path(os.path.join("payload", EXE_NAME))
-            if not os.path.exists(src_exe):
-                src_exe = resource_path(os.path.join("dist", EXE_NAME))
+            # The application is an --onedir build: the EXE needs its whole folder.
+            src_dir = resource_path(os.path.join("payload", "app"))
+            if not os.path.isfile(os.path.join(src_dir, EXE_NAME)):
+                src_dir = resource_path(os.path.join("dist", "Dropora"))
+            if not os.path.isfile(os.path.join(src_dir, EXE_NAME)):
+                raise FileNotFoundError(f"{EXE_NAME} is missing from the setup payload.")
+            for folder, dirs, names in os.walk(src_dir):
+                rel = os.path.relpath(folder, src_dir)
+                if rel == ".":
+                    # Never ship or overwrite user data and the portable marker.
+                    dirs[:] = [d for d in dirs if d != "dropora_data"]
+                    names = [n for n in names if n != "portable.flag"]
+                target = os.path.normpath(os.path.join(self.install_dir, rel))
+                os.makedirs(target, exist_ok=True)
+                for name in names:
+                    shutil.copy2(os.path.join(folder, name), os.path.join(target, name))
             dst_exe = os.path.join(self.install_dir, EXE_NAME)
-            shutil.copy2(src_exe, dst_exe)
 
             self.progress.emit(60, "Copying assets and documentation...")
             for asset in ("filee.ico", "filee.png"):
@@ -98,7 +110,7 @@ class InstallWorker(QThread):
             ico_path = os.path.join(assets_dst, "filee.ico")
             start_menu = os.path.join(
                 os.environ.get("APPDATA", ""),
-                r"Microsoft\Windows\Start Menu\Programs\Filee",
+                r"Microsoft\Windows\Start Menu\Programs\Dropora",
             )
             os.makedirs(start_menu, exist_ok=True)
             create_shortcut(dst_exe, os.path.join(start_menu, f"{APP_NAME}.lnk"), ico_path)
@@ -112,16 +124,16 @@ class InstallWorker(QThread):
 
             if self.do_desktop:
                 desktop = os.path.join(os.path.expanduser("~"), "Desktop")
-                create_shortcut(dst_exe, os.path.join(desktop, "Filee.lnk"), ico_path)
+                create_shortcut(dst_exe, os.path.join(desktop, "Dropora.lnk"), ico_path)
 
             self.progress.emit(88, "Configuring Windows integration...")
             if self.do_context:
                 for base in (
-                    r"Software\Classes\*\shell\FileeConvert",
-                    r"Software\Classes\Directory\shell\FileeConvert",
+                    r"Software\Classes\*\shell\DroporaConvert",
+                    r"Software\Classes\Directory\shell\DroporaConvert",
                 ):
                     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, base) as k:
-                        winreg.SetValueEx(k, "", 0, winreg.REG_SZ, "Convert with Filee")
+                        winreg.SetValueEx(k, "", 0, winreg.REG_SZ, "Convert with Dropora")
                         winreg.SetValueEx(k, "Icon", 0, winreg.REG_SZ, f'"{dst_exe}",0')
                     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, base + r"\command") as k:
                         winreg.SetValueEx(k, "", 0, winreg.REG_SZ, f'"{dst_exe}" "%1"')
@@ -131,7 +143,7 @@ class InstallWorker(QThread):
                     winreg.HKEY_CURRENT_USER,
                     r"Software\Microsoft\Windows\CurrentVersion\Run",
                 ) as k:
-                    winreg.SetValueEx(k, "FileeWin7Portable", 0, winreg.REG_SZ, f'"{dst_exe}" --tray')
+                    winreg.SetValueEx(k, "Dropora", 0, winreg.REG_SZ, f'"{dst_exe}" --tray')
             else:
                 try:
                     with winreg.OpenKey(
@@ -140,7 +152,7 @@ class InstallWorker(QThread):
                         0,
                         winreg.KEY_SET_VALUE,
                     ) as k:
-                        for value_name in ("FileeWin7Portable", "Filee_Win7"):
+                        for value_name in ("Dropora", "Lepasin", "FileeWin7Portable", "Filee_Win7"):
                             try:
                                 winreg.DeleteValue(k, value_name)
                             except FileNotFoundError:
@@ -179,7 +191,7 @@ class WelcomePage(QWizardPage):
 
         text = QLabel(
             f"This wizard will guide you through the installation of {APP_NAME}.\n\n"
-            "Filee provides instant, lossless offline file conversion right from your "
+            "Dropora provides instant, lossless offline file conversion right from your "
             "Desktop and Windows Explorer via the Donut Menu (hold Ctrl or Ctrl+Drag).\n\n"
             "Click Next to continue."
         )
@@ -220,7 +232,7 @@ class DestPage(QWizardPage):
         layout = QVBoxLayout()
         layout.addWidget(QLabel(f"Setup will install {APP_NAME} into the following folder.\n"))
         row = QHBoxLayout()
-        default_dir = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Programs", "Filee")
+        default_dir = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Programs", "Dropora")
         self.path_edit = QLineEdit(default_dir)
         browse_btn = QPushButton("Browse...")
         browse_btn.clicked.connect(self.browse)
@@ -233,7 +245,7 @@ class DestPage(QWizardPage):
     def browse(self):
         chosen = QFileDialog.getExistingDirectory(self, "Select Destination Folder", self.path_edit.text())
         if chosen:
-            self.path_edit.setText(os.path.join(chosen, "Filee") if not chosen.endswith("Filee") else chosen)
+            self.path_edit.setText(os.path.join(chosen, "Dropora") if not chosen.endswith("Dropora") else chosen)
 
 
 class TasksPage(QWizardPage):
@@ -244,9 +256,9 @@ class TasksPage(QWizardPage):
         layout = QVBoxLayout()
         self.cb_desktop = QCheckBox("Create a desktop shortcut")
         self.cb_desktop.setChecked(True)
-        self.cb_context = QCheckBox('Install Explorer context menu "Convert with Filee"')
+        self.cb_context = QCheckBox('Install Explorer context menu "Convert with Dropora"')
         self.cb_context.setChecked(True)
-        self.cb_startup = QCheckBox("Run Filee at Windows startup")
+        self.cb_startup = QCheckBox("Run Dropora at Windows startup")
         self.cb_startup.setChecked(True)
         layout.addWidget(self.cb_desktop)
         layout.addWidget(self.cb_context)
@@ -310,9 +322,9 @@ class FinishPage(QWizardPage):
         super().__init__()
         self.install_page = install_page
         self.setTitle(f"Completing the {APP_NAME} Setup Wizard")
-        self.setSubTitle("Setup has finished installing Filee on your computer.")
+        self.setSubTitle("Setup has finished installing Dropora on your computer.")
         layout = QVBoxLayout()
-        self.cb_launch = QCheckBox("Launch Filee")
+        self.cb_launch = QCheckBox("Launch Dropora")
         self.cb_launch.setChecked(True)
         layout.addWidget(QLabel("Click Finish to exit Setup."))
         layout.addWidget(self.cb_launch)
@@ -341,10 +353,10 @@ def run_uninstall():
         creationflags=subprocess.CREATE_NO_WINDOW,
     )
     for key in (
-        r"Software\Classes\*\shell\FileeConvert\command",
-        r"Software\Classes\*\shell\FileeConvert",
-        r"Software\Classes\Directory\shell\FileeConvert\command",
-        r"Software\Classes\Directory\shell\FileeConvert",
+        r"Software\Classes\*\shell\DroporaConvert\command",
+        r"Software\Classes\*\shell\DroporaConvert",
+        r"Software\Classes\Directory\shell\DroporaConvert\command",
+        r"Software\Classes\Directory\shell\DroporaConvert",
         UNINSTALL_KEY,
     ):
         try:
@@ -358,13 +370,17 @@ def run_uninstall():
             0,
             winreg.KEY_SET_VALUE,
         ) as k:
-            winreg.DeleteValue(k, "Filee_Win7")
+            for value_name in ("Dropora", "Lepasin", "FileeWin7Portable", "Filee_Win7"):
+                try:
+                    winreg.DeleteValue(k, value_name)
+                except FileNotFoundError:
+                    pass
     except OSError:
         pass
-    desktop_lnk = os.path.join(os.path.expanduser("~"), "Desktop", "Filee.lnk")
+    desktop_lnk = os.path.join(os.path.expanduser("~"), "Desktop", "Dropora.lnk")
     if os.path.exists(desktop_lnk):
         os.remove(desktop_lnk)
-    start_menu = os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Windows\Start Menu\Programs\Filee")
+    start_menu = os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Windows\Start Menu\Programs\Dropora")
     if os.path.isdir(start_menu):
         for filename in (f"{APP_NAME}.lnk", f"Uninstall {APP_NAME}.lnk"):
             shortcut = os.path.join(start_menu, filename)

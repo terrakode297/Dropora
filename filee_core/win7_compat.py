@@ -8,6 +8,7 @@ Strictly Python 3.8 compatible.
 import os
 import sys
 import json
+import time
 import shutil
 import tempfile
 import subprocess
@@ -18,7 +19,7 @@ from ctypes import wintypes
 # 1. PORTABLE PATH & DEEP FREEZE AWARE RESOLUTION
 # ---------------------------------------------------------------------------
 def get_app_dir():
-    """Returns the real folder where Filee_Win7.exe or filee_win7.py lives."""
+    """Returns the real folder where Dropora.exe or filee_win7.py lives."""
     if getattr(sys, "frozen", False):
         return os.path.dirname(os.path.abspath(sys.executable))
     # Go up from filee_core/ to project root
@@ -40,14 +41,39 @@ def get_resource_path(relative_path):
 
 APP_DIR = get_app_dir()
 PORTABLE_FLAG_NAME = "portable.flag"
+PORTABLE_DATA_NAME = "dropora_data"
+# Former names, newest first: Lepasin (1.1.0) and Filee Classic (up to 1.0.x).
+LEGACY_PORTABLE_DATA_NAMES = ("lepasin_data", "filee_data")
+LEGACY_APPDATA_NAMES = ("Lepasin", "Filee")
 STORAGE_MODE = "installed"
 STORAGE_WRITABLE = True
 STORAGE_WARNING = ""
 LAST_STORAGE_ERROR = ""
-DATA_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Filee")
+# Paths of unreadable JSON files that were set aside instead of being overwritten.
+RECOVERED_FILES = []
+DATA_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Dropora")
 CONFIG_PATH = os.path.join(DATA_DIR, "settings.json")
 HISTORY_PATH = os.path.join(DATA_DIR, "history.json")
-LOG_PATH = os.path.join(DATA_DIR, "filee.log")
+PICKER_PATH = os.path.join(DATA_DIR, "last_folder.json")
+LOG_PATH = os.path.join(DATA_DIR, "dropora.log")
+
+
+def import_legacy_data(legacy_dir, target_dir):
+    """
+    First start under the new name: copies settings, history and presets from
+    the folder of a former name. The old folder stays untouched. An interrupted
+    copy leaves no half-filled data folder behind.
+    """
+    if os.path.exists(target_dir) or not os.path.isfile(os.path.join(legacy_dir, "settings.json")):
+        return False
+    staging = "{0}.import_{1}".format(target_dir, os.getpid())
+    try:
+        shutil.copytree(legacy_dir, staging, ignore=shutil.ignore_patterns("*.log", "*.log.*", ".write_test_*", "*.reg"))
+        os.rename(staging, target_dir)
+        return True
+    except (OSError, shutil.Error):
+        shutil.rmtree(staging, ignore_errors=True)
+        return False
 
 
 def resolve_storage_dir(app_dir=None):
@@ -61,10 +87,15 @@ def resolve_storage_dir(app_dir=None):
     is_portable = os.path.exists(flag_path)
     if is_portable:
         mode = "portable"
-        target_dir = os.path.join(base_app, "filee_data")
+        target_dir = os.path.join(base_app, PORTABLE_DATA_NAME)
+        legacy_dirs = [os.path.join(base_app, name) for name in LEGACY_PORTABLE_DATA_NAMES]
     else:
         mode = "installed"
-        target_dir = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Filee")
+        target_dir = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Dropora")
+        legacy_dirs = [os.path.join(os.path.dirname(target_dir), name) for name in LEGACY_APPDATA_NAMES]
+    for legacy_dir in legacy_dirs:
+        if import_legacy_data(legacy_dir, target_dir):
+            break
 
     writable = False
     warning_msg = ""
@@ -93,11 +124,11 @@ def resolve_storage_dir(app_dir=None):
 def ensure_portable_dirs(app_dir=None):
     """
     Initializes global storage paths according to dual-mode rules:
-    - portable.flag next to EXE -> <APP_DIR>/filee_data (NO silent fallback if read-only)
-    - otherwise -> %APPDATA%/Filee
+    - portable.flag next to EXE -> <APP_DIR>/dropora_data (NO silent fallback if read-only)
+    - otherwise -> %APPDATA%/Dropora
     """
     global APP_DIR, STORAGE_MODE, STORAGE_WRITABLE, STORAGE_WARNING
-    global DATA_DIR, CONFIG_PATH, HISTORY_PATH, LOG_PATH
+    global DATA_DIR, CONFIG_PATH, HISTORY_PATH, PICKER_PATH, LOG_PATH
     if app_dir:
         APP_DIR = os.path.abspath(app_dir)
     mode, target_dir, writable, warning_msg = resolve_storage_dir(APP_DIR)
@@ -107,7 +138,8 @@ def ensure_portable_dirs(app_dir=None):
     DATA_DIR = target_dir
     CONFIG_PATH = os.path.join(DATA_DIR, "settings.json")
     HISTORY_PATH = os.path.join(DATA_DIR, "history.json")
-    LOG_PATH = os.path.join(DATA_DIR, "filee.log")
+    PICKER_PATH = os.path.join(DATA_DIR, "last_folder.json")
+    LOG_PATH = os.path.join(DATA_DIR, "dropora.log")
     return writable
 
 
@@ -165,6 +197,28 @@ def is_dwm_aero_enabled():
     except Exception:
         pass
     return False
+
+
+def style_title_bar(window, palette):
+    """
+    Match the Windows title bar to the theme. Windows 11 takes the exact colors,
+    Windows 10 (1809 and later) only light or dark. Older versions keep their own.
+    """
+    if not IS_WINDOWS or not palette:
+        return
+    build = sys.getwindowsversion().build
+    native = window.winId()
+    if build < 17763 or not native:  # drawn off screen: there is no title bar
+        return
+    page = _rgb(palette["page"])
+    text = _rgb(palette["text"])
+    values = [(20 if build >= 18985 else 19, int(sum(page) < 384))]
+    if build >= 22000:
+        values += [(35, page[0] | page[1] << 8 | page[2] << 16), (36, text[0] | text[1] << 8 | text[2] << 16)]
+    handle = wintypes.HWND(int(native))
+    for attribute, value in values:
+        data = ctypes.c_int(value)
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(handle, attribute, ctypes.byref(data), ctypes.sizeof(data))
 
 
 def is_key_down(vk_code):
@@ -397,8 +451,11 @@ def get_explorer_selected_files():
 DEFAULT_CONFIG = {
     "language": "id",
     "show_tray_icon": True,
-    "theme_file": "filee_soft.json",
+    "theme_file": "frosted_glass.json",
     "theme_mode": "dark",
+    "performance_mode": False,
+    "ambient_motion": True,
+    "panel_opacity": 72,
     "ctrl_drag_enabled": True,
     "drag_modifiers": ["Ctrl"],
     "drag_mouse_button": "left",
@@ -421,9 +478,13 @@ DEFAULT_CONFIG = {
     "chord_open_face": "front",
     "custom_hotkey": "Ctrl",
     "disabled_actions": [],
+    "menu_order": {},
     "donut_outer_radius": 190,
     "donut_hole_ratio": 36,
-    "donut_slice_opacity": 95,
+    "donut_slice_opacity": 99,
+    "donut_opacity_checked": False,
+    "donut_style": "auto",
+    "layout": "auto",
     "donut_show_captions": True,
     "custom_accent": "",
     "corner_radius": 14,
@@ -451,15 +512,22 @@ DEFAULT_CONFIG = {
     "audio_bitrate": "320k",
     "ffmpeg_path": "",
     "soffice_path": "",
+    "ghostscript_path": "",
+    "pandoc_path": "",
+    "exiftool_path": "",
     "sevenzip_path": "",
     "rar_path": "",
     "donut_opacity": 0.94,
     "auto_start": False,
     "watch_folders": [],
+    "donut_direct": False,
+    "auto_update_check": True,
+    "last_update_check": "",
+    "skipped_update": "",
 }
 
 
-_EXTERNAL_EXE_CONFIG_KEYS = ("ffmpeg_path", "soffice_path", "sevenzip_path", "rar_path")
+_EXTERNAL_EXE_CONFIG_KEYS = ("ffmpeg_path", "soffice_path", "ghostscript_path", "pandoc_path", "exiftool_path", "sevenzip_path", "rar_path")
 
 
 def _clamp_int(val, default, lo, hi):
@@ -476,6 +544,19 @@ def _clamp_float(val, default, lo, hi):
     except Exception:
         return default
     return max(lo, min(hi, fv))
+
+
+def sanitize_menu_order(raw):
+    """{file type: {"": [chapter ids], chapter id: [action ids]}}; anything else is dropped."""
+    clean = {}
+    for kind, groups in (raw.items() if isinstance(raw, dict) else ()):
+        if not isinstance(kind, str) or not isinstance(groups, dict):
+            continue
+        rows = {group: [entry for entry in ids if isinstance(entry, str)][:80]
+                for group, ids in groups.items() if isinstance(group, str) and isinstance(ids, list)}
+        if rows:
+            clean[kind] = rows
+    return clean
 
 
 def validate_and_sanitize_config(raw_dict, base_cfg=None):
@@ -502,6 +583,7 @@ def validate_and_sanitize_config(raw_dict, base_cfg=None):
         "donut_hole_ratio": (25, 60),
         "donut_slice_opacity": (40, 100),
         "corner_radius": (0, 24),
+        "panel_opacity": (50, 100),
         "badge_x": (-1, 10000),
         "badge_y": (-1, 10000),
         "history_limit": (10, 2000),
@@ -524,6 +606,8 @@ def validate_and_sanitize_config(raw_dict, base_cfg=None):
         "drag_open_face": ("front", "back"),
         "chord_open_face": ("front", "back"),
         "progress_ring_style": ("arc", "ticks"),
+        "layout": ("auto", "side", "dock", "top"),
+        "donut_style": ("auto", "glass", "neon", "bold", "bubble", "elegant", "soft", "flat"),
         "flip_key": ("tab", "space"),
         "trigger_modifier": ("ctrl", "custom", "alt", "ctrl_alt", "shift_alt", "ctrl_shift"),
         "output_mode": ("same_folder", "custom_folder"),
@@ -576,6 +660,8 @@ def validate_and_sanitize_config(raw_dict, base_cfg=None):
                 out[k] = clean_rules
             else:
                 warnings.append("watch_folders bukan daftar yang valid.")
+        elif k == "menu_order":
+            out[k] = sanitize_menu_order(v)
         elif isinstance(default_v, list):
             if isinstance(v, list):
                 out[k] = [str(x).strip() for x in v if isinstance(x, (str, int, float)) and str(x).strip()]
@@ -625,18 +711,56 @@ def _atomic_write_json(path, data):
         return False
 
 
+def read_json_or_set_aside(path, expected_type):
+    """
+    Load a JSON file. A damaged file is renamed to ``*.rusak-<time>`` so the next
+    save cannot destroy it, and its new path is queued in RECOVERED_FILES.
+    Returns None when there is nothing usable.
+    """
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, "r", encoding="utf-8-sig") as f:
+            loaded = json.load(f)
+        if isinstance(loaded, expected_type):
+            return loaded
+    except OSError:
+        return None  # Locked or unreadable is not the same as damaged.
+    except ValueError:
+        pass
+    backup = "{0}.rusak-{1}".format(path, time.strftime("%Y%m%d-%H%M%S"))
+    try:
+        os.replace(path, backup)
+        RECOVERED_FILES.append(backup)
+    except OSError:
+        pass
+    return None
+
+
 def load_config():
     cfg = dict(DEFAULT_CONFIG)
-    if os.path.exists(CONFIG_PATH):
-        try:
-            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
-                loaded = json.load(f)
-            if isinstance(loaded, dict):
-                sanitized, _, _ = validate_and_sanitize_config(loaded, base_cfg=cfg)
-                cfg = sanitized
-        except Exception:
-            pass
+    loaded = read_json_or_set_aside(CONFIG_PATH, dict)
+    if loaded is not None:
+        cfg, _, _ = validate_and_sanitize_config(loaded, base_cfg=cfg)
+        if not cfg["donut_opacity_checked"] and cfg["donut_slice_opacity"] == 95:
+            # 95 was the old default. Text of the window below showed through it.
+            cfg["donut_slice_opacity"] = DEFAULT_CONFIG["donut_slice_opacity"]
+    cfg["donut_opacity_checked"] = True
     return cfg
+
+
+def open_folder():
+    """Folder a file picker starts in: the last one used, else Documents."""
+    state = read_json_or_set_aside(PICKER_PATH, dict) or {}
+    last = str(state.get("folder", "") or "")
+    if last and os.path.isdir(last):
+        return last
+    from PyQt5 import QtCore
+    return QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.DocumentsLocation)
+
+
+def remember_open_folder(path):
+    _atomic_write_json(PICKER_PATH, {"folder": os.path.dirname(os.path.abspath(path))})
 
 
 def save_config(cfg):
@@ -645,15 +769,22 @@ def save_config(cfg):
 
 
 def load_history():
-    if os.path.exists(HISTORY_PATH):
-        try:
-            with open(HISTORY_PATH, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            if isinstance(data, list):
-                return [item for item in data if isinstance(item, dict)]
-        except Exception:
-            pass
-    return []
+    data = read_json_or_set_aside(HISTORY_PATH, list)
+    return [item for item in (data or []) if isinstance(item, dict)]
+
+
+def open_path(path):
+    """Open a file or folder with its default application. Returns False on failure."""
+    if not path or not os.path.exists(path):
+        return False
+    try:
+        if IS_WINDOWS:
+            os.startfile(path)
+            return True
+        from PyQt5 import QtCore, QtGui
+        return bool(QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(path)))
+    except OSError:
+        return False
 
 
 def save_history(items, limit=None):
@@ -710,7 +841,32 @@ def active_theme_palette():
     except Exception:
         pass
     cfg = load_config()
-    return load_theme_palette(cfg.get("theme_file", "filee_soft.json"), cfg.get("theme_mode", "dark"), cfg.get("custom_accent", ""))
+    return load_palette(cfg)
+
+
+def load_palette(cfg):
+    """Theme palette for the current settings, including glass and performance mode."""
+    from .theme_tokens import apply_glass
+    palette = load_theme_palette(cfg.get("theme_file", DEFAULT_CONFIG["theme_file"]),
+                                 cfg.get("theme_mode", "dark"), cfg.get("custom_accent", ""))
+    palette["donutStyle"] = cfg.get("donut_style", "auto")
+    return apply_glass(palette, bool(cfg.get("performance_mode", False)), int(cfg.get("panel_opacity", 72)))
+
+
+def _opaque_hex(value, page=None):
+    """Accept #RRGGBB or #AARRGGBB; translucent colors are blended onto the page."""
+    if not isinstance(value, str) or len(value) not in (7, 9) or not value.startswith("#"):
+        return ""
+    try:
+        int(value[1:], 16)
+    except ValueError:
+        return ""
+    if len(value) == 7:
+        return value.upper()
+    alpha = int(value[1:3], 16) / 255.0
+    under = _rgb(page if isinstance(page, str) and len(page) == 7 else "#808080")
+    over = _rgb("#" + value[3:])
+    return "#{:02X}{:02X}{:02X}".format(*(int(round(a * alpha + b * (1 - alpha))) for a, b in zip(over, under)))
 
 
 def load_theme_palette(theme_file, mode="dark", custom_accent=""):
@@ -732,8 +888,14 @@ def load_theme_palette(theme_file, mode="dark", custom_accent=""):
         "warning": "#9A5B0C",
         "success": "#0F7A5A",
     }
-    path = get_resource_path(os.path.join("assets", "themes", theme_file))
+    # "theme.json" is the user's own palette and lives beside settings.json.
+    if theme_file == "theme.json":
+        path = os.path.join(DATA_DIR, theme_file)
+    else:
+        path = get_resource_path(os.path.join("assets", "themes", theme_file))
     pal = {}
+    motion = {}
+    group = layout = ""
     if not os.path.exists(path):
         merged = dict(fallback)
     else:
@@ -741,9 +903,22 @@ def load_theme_palette(theme_file, mode="dark", custom_accent=""):
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
             pal = data.get(mode) or data.get("light") or data.get("dark") or fallback
-            merged = dict(fallback)
+            group = str(data.get("group") or "classic")
+            layout = str(data.get("layout") or "")
+            motion = data.get("motion") if isinstance(data.get("motion"), dict) else {}
+            glass = pal.get("glass") if isinstance(pal, dict) else None
+            base = dict(fallback)
+            if theme_file == "theme.json" and mode == "dark" and data.get("dark"):
+                base.update(page="#1B1B19", surface="#262624", surfaceAlt="#31312E", border="#454542",
+                            text="#F1EFE8", textSecondary="#AEACA4")
+            pal = {key: _opaque_hex(value, pal.get("page")) for key, value in pal.items()
+                   if key in fallback and _opaque_hex(value, pal.get("page"))}
+            merged = dict(base)
             merged.update(pal)
-        except Exception:
+            if isinstance(glass, dict) and glass.get("ambient"):
+                merged["glassSpec"] = glass
+        except (OSError, ValueError, AttributeError, TypeError):
+            pal = {}
             merged = dict(fallback)
     if custom_accent and isinstance(custom_accent, str) and custom_accent.startswith("#") and len(custom_accent) in (4, 7):
         merged["accent"] = custom_accent
@@ -766,6 +941,9 @@ def load_theme_palette(theme_file, mode="dark", custom_accent=""):
                     key=lambda bg: contrast_ratio(merged[key], bg))
         merged[key] = readable_color(merged[key], worst)
     merged["onAccent"] = contrast_text(merged["accent"])
+    merged["group"] = group
+    merged["layout"] = layout
+    merged["motion"] = {"effect": str(motion.get("effect", "none")), "transition": str(motion.get("transition", "rise"))}
     return merged
 
 
@@ -775,6 +953,7 @@ def load_theme_palette(theme_file, mode="dark", custom_accent=""):
 def find_ffmpeg(cfg):
     candidates = [
         cfg.get("ffmpeg_path", "").strip(),
+        os.path.join(DATA_DIR, "engines", "ffmpeg", "ffmpeg.exe"),
         os.path.join(APP_DIR, "ffmpeg.exe"),
         os.path.join(APP_DIR, "engines", "ffmpeg.exe"),
         os.path.join(APP_DIR, "engines", "ffmpeg", "bin", "ffmpeg.exe"),
@@ -785,6 +964,30 @@ def find_ffmpeg(cfg):
         if c and os.path.isfile(c):
             return c
     return ""
+
+
+def _find_engine(cfg, key, exe, names=()):
+    candidates = [str(cfg.get(key + "_path", "")).strip(), os.path.join(DATA_DIR, "engines", key, exe),
+                  os.path.join(APP_DIR, "engines", key, exe)] + [shutil.which(name) or "" for name in names]
+    return next((path for path in candidates if path and os.path.isfile(path)), "")
+
+
+def find_ghostscript(cfg):
+    found = _find_engine(cfg, "ghostscript", "gswin64c.exe", ("gswin64c", "gs"))
+    if not found and IS_WINDOWS:
+        root = os.path.join(os.environ.get("ProgramW6432", r"C:\Program Files"), "gs")
+        folders = sorted(os.listdir(root), reverse=True) if os.path.isdir(root) else []
+        found = next((path for path in (os.path.join(root, name, "bin", "gswin64c.exe") for name in folders)
+                      if os.path.isfile(path)), "")
+    return found
+
+
+def find_pandoc(cfg):
+    return _find_engine(cfg, "pandoc", "pandoc.exe", ("pandoc",))
+
+
+def find_exiftool(cfg):
+    return _find_engine(cfg, "exiftool", "exiftool.exe", ("exiftool",))
 
 
 def find_soffice(cfg):
@@ -931,7 +1134,8 @@ def find_unrar(cfg):
 
 
 RUN_REG_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"
-RUN_VALUE_NAME = "FileeWin7Portable"
+RUN_VALUE_NAME = "Dropora"
+LEGACY_RUN_VALUE_NAMES = ("Lepasin", "FileeWin7Portable", "Filee_Win7")
 
 
 def get_startup_command():
@@ -969,6 +1173,12 @@ def set_autostart_enabled(enabled):
                     winreg.DeleteValue(k, RUN_VALUE_NAME)
                 except FileNotFoundError:
                     pass
+            # Either choice replaces the entry written under the old name.
+            for name in LEGACY_RUN_VALUE_NAMES:
+                try:
+                    winreg.DeleteValue(k, name)
+                except FileNotFoundError:
+                    pass
         return True
     except Exception:
         return False
@@ -977,6 +1187,14 @@ def set_autostart_enabled(enabled):
 # 6. HKCU CONTEXT MENU INTEGRATION (NO ADMIN NEEDED)
 # ---------------------------------------------------------------------------
 REG_PATHS = [
+    r"Software\Classes\*\shell\DroporaConvert",
+    r"Software\Classes\Directory\shell\DroporaConvert",
+]
+
+
+LEGACY_REG_PATHS = [
+    r"Software\Classes\*\shell\LepasinConvert",
+    r"Software\Classes\Directory\shell\LepasinConvert",
     r"Software\Classes\*\shell\FileeConvert",
     r"Software\Classes\Directory\shell\FileeConvert",
 ]
@@ -1011,11 +1229,12 @@ def install_context_menu():
     icon_path = get_resource_path(os.path.join("assets", "filee.ico"))
     for base in REG_PATHS:
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, base) as k:
-            winreg.SetValueEx(k, "", 0, winreg.REG_SZ, "Convert with Filee")
+            winreg.SetValueEx(k, "", 0, winreg.REG_SZ, "Convert with Dropora")
             if os.path.exists(icon_path):
                 winreg.SetValueEx(k, "Icon", 0, winreg.REG_SZ, icon_path)
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, base + r"\command") as ck:
             winreg.SetValueEx(ck, "", 0, winreg.REG_SZ, cmd)
+    _delete_menu_keys(LEGACY_REG_PATHS)
     return True
 
 
@@ -1023,13 +1242,18 @@ def uninstall_context_menu():
     if not IS_WINDOWS:
         return False
     import winreg
-    for base in REG_PATHS:
+    _delete_menu_keys(REG_PATHS)
+    return True
+
+
+def _delete_menu_keys(paths):
+    import winreg
+    for base in paths:
         for sub in (base + r"\command", base):
             try:
                 winreg.DeleteKey(winreg.HKEY_CURRENT_USER, sub)
-            except Exception:
+            except OSError:
                 pass
-    return True
 
 
 def export_portable_reg_files():
@@ -1037,27 +1261,27 @@ def export_portable_reg_files():
     cmd_escaped = get_exe_launch_command().replace("\\", "\\\\").replace('"', '\\"')
     icon_escaped = get_resource_path(os.path.join("assets", "filee.ico")).replace("\\", "\\\\")
 
-    install_reg = os.path.join(DATA_DIR, "Install_Filee_ContextMenu.reg")
-    uninstall_reg = os.path.join(DATA_DIR, "Uninstall_Filee_ContextMenu.reg")
+    install_reg = os.path.join(DATA_DIR, "Install_Dropora_ContextMenu.reg")
+    uninstall_reg = os.path.join(DATA_DIR, "Uninstall_Dropora_ContextMenu.reg")
 
     content_in = (
         "Windows Registry Editor Version 5.00\r\n\r\n"
-        "[HKEY_CURRENT_USER\\Software\\Classes\\*\\shell\\FileeConvert]\r\n"
-        "@=\"Convert with Filee\"\r\n"
+        "[HKEY_CURRENT_USER\\Software\\Classes\\*\\shell\\DroporaConvert]\r\n"
+        "@=\"Convert with Dropora\"\r\n"
         "\"Icon\"=\"{icon}\"\r\n\r\n"
-        "[HKEY_CURRENT_USER\\Software\\Classes\\*\\shell\\FileeConvert\\command]\r\n"
+        "[HKEY_CURRENT_USER\\Software\\Classes\\*\\shell\\DroporaConvert\\command]\r\n"
         "@=\"{cmd}\"\r\n\r\n"
-        "[HKEY_CURRENT_USER\\Software\\Classes\\Directory\\shell\\FileeConvert]\r\n"
-        "@=\"Convert with Filee\"\r\n"
+        "[HKEY_CURRENT_USER\\Software\\Classes\\Directory\\shell\\DroporaConvert]\r\n"
+        "@=\"Convert with Dropora\"\r\n"
         "\"Icon\"=\"{icon}\"\r\n\r\n"
-        "[HKEY_CURRENT_USER\\Software\\Classes\\Directory\\shell\\FileeConvert\\command]\r\n"
+        "[HKEY_CURRENT_USER\\Software\\Classes\\Directory\\shell\\DroporaConvert\\command]\r\n"
         "@=\"{cmd}\"\r\n"
     ).format(icon=icon_escaped, cmd=cmd_escaped)
 
     content_out = (
         "Windows Registry Editor Version 5.00\r\n\r\n"
-        "[-HKEY_CURRENT_USER\\Software\\Classes\\*\\shell\\FileeConvert]\r\n"
-        "[-HKEY_CURRENT_USER\\Software\\Classes\\Directory\\shell\\FileeConvert]\r\n"
+        "[-HKEY_CURRENT_USER\\Software\\Classes\\*\\shell\\DroporaConvert]\r\n"
+        "[-HKEY_CURRENT_USER\\Software\\Classes\\Directory\\shell\\DroporaConvert]\r\n"
     )
 
     with open(install_reg, "w", encoding="utf-16") as f:

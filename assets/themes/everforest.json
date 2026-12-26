@@ -1,0 +1,49 @@
+{
+  "name": "Everforest",
+  "label": {
+    "id": [
+      "Everforest",
+      "Hijau hutan berkabut"
+    ],
+    "en": [
+      "Everforest",
+      "Misty forest green"
+    ]
+  },
+  "group": "classic",
+  "order": 73,
+  "motion": {
+    "effect": "leaves",
+    "transition": "fade"
+  },
+  "dark": {
+    "page": "#2D353B",
+    "surface": "#343F44",
+    "surfaceAlt": "#3D484D",
+    "hover": "#4A5355",
+    "border": "#4F585E",
+    "accent": "#A7C080",
+    "text": "#D3C6AA",
+    "textSecondary": "#B2BBB0",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#526154",
+    "accentFaint": "#424E4B"
+  },
+  "light": {
+    "page": "#FDF6E3",
+    "surface": "#FFFBEF",
+    "surfaceAlt": "#F4F0D9",
+    "hover": "#E4E1CD",
+    "border": "#E0DCC7",
+    "accent": "#5C6B00",
+    "text": "#3F4A50",
+    "textSecondary": "#5C6A72",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#E7E5CB",
+    "accentFaint": "#F5F2E1"
+  }
+}

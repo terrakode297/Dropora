@@ -1,0 +1,103 @@
+{
+  "name": "Gaya Ubuntu",
+  "label": {
+    "id": [
+      "Gaya Ubuntu",
+      "Oranye dan aubergine"
+    ],
+    "en": [
+      "Gaya Ubuntu",
+      "Orange and aubergine"
+    ]
+  },
+  "group": "system",
+  "order": 55,
+  "motion": {
+    "effect": "drift",
+    "transition": "slide"
+  },
+  "dark": {
+    "page": "#2C001E",
+    "surface": "#3D1230",
+    "surfaceAlt": "#50203F",
+    "hover": "#5F3350",
+    "border": "#77416A",
+    "accent": "#F0764A",
+    "text": "#F7F7F7",
+    "textSecondary": "#D6B9CC",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#6C2C37",
+    "accentFaint": "#521E33",
+    "glass": {
+      "panel": "#471E3A",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#77216F",
+          0.06,
+          0.04,
+          0.62,
+          0.44000000000000006
+        ],
+        [
+          "#E95420",
+          0.96,
+          0.1,
+          0.56,
+          0.36800000000000005
+        ],
+        [
+          "#5E2750",
+          0.74,
+          1.02,
+          0.6,
+          0.336
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#F7F7F7",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#F0EBEE",
+    "hover": "#DDD8DB",
+    "border": "#D8CCD3",
+    "accent": "#B83C0E",
+    "text": "#181818",
+    "textSecondary": "#5D5D5D",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#F4E2DB",
+    "accentFaint": "#FBF3F1",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#F6C6B4",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#E0C3DD",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#F9DDD2",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  }
+}

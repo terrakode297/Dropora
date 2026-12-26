@@ -1,0 +1,103 @@
+{
+  "name": "Electric Blue",
+  "label": {
+    "id": [
+      "Electric Blue",
+      "Biru listrik tajam"
+    ],
+    "en": [
+      "Electric Blue",
+      "Sharp electric blue"
+    ]
+  },
+  "group": "neon",
+  "order": 13,
+  "dark": {
+    "page": "#060B1C",
+    "surface": "#0E1733",
+    "surfaceAlt": "#17224A",
+    "hover": "#2A355A",
+    "border": "#2C3F7D",
+    "accent": "#29D3FF",
+    "text": "#EEF6FF",
+    "textSecondary": "#A9BCE3",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#154868",
+    "accentFaint": "#112E4B",
+    "glass": {
+      "panel": "#1A233D",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#1444FF",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#00B7FF",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#5B21FF",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#EAF1FF",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#E0EAFC",
+    "hover": "#CDD7EA",
+    "border": "#B7C9EA",
+    "accent": "#0052CC",
+    "text": "#0A1631",
+    "textSecondary": "#43547A",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#D9E5F7",
+    "accentFaint": "#F0F5FC",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#8FB8FF",
+          0.06,
+          0.04,
+          0.62,
+          0.66
+        ],
+        [
+          "#8BE4FF",
+          0.96,
+          0.1,
+          0.56,
+          0.552
+        ],
+        [
+          "#C3B2FF",
+          0.74,
+          1.02,
+          0.6,
+          0.504
+        ]
+      ]
+    }
+  },
+  "motion": {
+    "effect": "bolts",
+    "transition": "glitch"
+  }
+}

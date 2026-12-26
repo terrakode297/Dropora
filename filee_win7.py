@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-Filee — Windows 7 SP1 Portable Edition v2.1 (32-bit & 64-bit)
-Matched to KnifeLemon/Filee feature set with:
+Dropora — Windows 7 SP1 Portable Edition v2.1 (32-bit & 64-bit)
+Based on the source code of Filee by KnifeLemon (https://github.com/KnifeLemon/Filee, MIT), with:
 - Two-Sided Donut Menu (Front & Back via Tab or Scroll Wheel)
 - Zero Quality Loss default conversions (Lossless PDF/Image/SVG/Office/Media)
 - Interactive Visual Tools (Crop, Image Edit, Hide/Blur, PDF Page Editor, Split, Merge Order, Cut Clip, Batch Rename)
@@ -71,7 +71,9 @@ def get_active_selection_files():
     return get_explorer_selected_files()
 
 from filee_core.win7_compat import (
+    find_exiftool,
     APP_DIR,
+    CONFIG_PATH,
     DATA_DIR,
     IS_WINDOWS,
     VK_LBUTTON,
@@ -92,22 +94,31 @@ from filee_core.win7_compat import (
     get_foreground_process_name,
     get_explorer_selected_files,
     get_resource_path,
+    open_folder,
+    remember_open_folder,
     load_config,
     save_config,
     load_history,
     save_history,
-    load_theme_palette,
+    load_palette,
+    open_path,
+    RECOVERED_FILES,
     get_storage_status,
 )
 from filee_core.donut_menu import DonutMenuWidget, FloatingBadgeWidget
-from filee_core.toast import FileeToastCard, JobProgressDialog
-from filee_core.converters import ConversionWorker, inspect_archive_status, image_compression_extension
+from filee_core.toast import FileeToastCard
+from filee_core.job_ring import JobRing
+from filee_core.converters import ConversionWorker, batch_preview, inspect_archive_status, image_compression_extension
 from filee_core.logging_utils import init_logging, get_logger
 from filee_core.main_window import MainDashboardWindow, build_app_stylesheet
-from filee_core.i18n import ui_text
+from filee_core.i18n import tr, ui_text
+from filee_core.icons import get_svg_icon
+from filee_core import engine_setup, system_check
+from filee_core import presets as user_presets
+from filee_core.update_ui import UpdateManager
 
 def _instance_server_name(app_dir):
-    base = "Filee_Win7_Portable_SingleInstance_v2"
+    base = "Dropora_SingleInstance_v1"
     if os.path.isfile(os.path.join(app_dir, "portable.flag")):
         # A compact path identifier keeps the portable copy separate from the installed app.
         location = os.path.normcase(os.path.realpath(os.path.abspath(app_dir)))
@@ -395,11 +406,7 @@ class FileeApplicationController(QtCore.QObject):
         self.app = app
         self.cfg = load_config()
         self.history = load_history()
-        self.palette = load_theme_palette(
-            self.cfg["theme_file"],
-            self.cfg["theme_mode"],
-            self.cfg.get("custom_accent", ""),
-        )
+        self.palette = load_palette(self.cfg)
         self.app.setStyleSheet(build_app_stylesheet(
             self.palette,
             radius=int(self.cfg.get("corner_radius", 14)),
@@ -408,6 +415,7 @@ class FileeApplicationController(QtCore.QObject):
 
         self.donut = DonutMenuWidget(self.palette)
         self.donut.disabled_actions = list(self.cfg.get("disabled_actions", []))
+        self.donut.menu_order = dict(self.cfg.get("menu_order", {}))
         self.donut.apply_look(self.cfg)
         self.donut.action_selected.connect(self._handle_action)
 
@@ -422,7 +430,8 @@ class FileeApplicationController(QtCore.QObject):
 
         self.toast = FileeToastCard(self.palette)
         self.toast.update_config(self.palette, self.cfg)
-        self._job_progress_dialog = None
+        self.job_ring = JobRing(self.palette, self.cfg.get("language", "id"), cancel_callback=self._cancel_active_job)
+        self._style_job_ring()
 
         self.dashboard = None
         self.worker = None
@@ -433,7 +442,7 @@ class FileeApplicationController(QtCore.QObject):
         self._logger = init_logging()
         st_info = get_storage_status()
         self._logger.info(
-            "Filee Classic started (mode=%s, writable=%s, data_dir=%s)",
+            "Dropora started (mode=%s, writable=%s, data_dir=%s)",
             st_info.get("mode"), st_info.get("writable"), st_info.get("data_dir"),
         )
 
@@ -441,7 +450,7 @@ class FileeApplicationController(QtCore.QObject):
         icon_p = get_resource_path(os.path.join("assets", "filee.ico"))
         self.app_icon = QIcon(icon_p) if os.path.exists(icon_p) else self.app.style().standardIcon(QtWidgets.QStyle.SP_ComputerIcon)
         self.tray = QtWidgets.QSystemTrayIcon(self.app_icon, self)
-        self.tray.setToolTip("Filee — Konversi Offline")
+        self.tray.setToolTip("Dropora — Konversi Offline")
         self._build_tray_menu()
         self.tray.activated.connect(self._on_tray_activated)
         if self.cfg.get("show_tray_icon", True):
@@ -501,6 +510,61 @@ class FileeApplicationController(QtCore.QObject):
                 duration_ms=6500,
             ))
 
+        if RECOVERED_FILES:
+            QTimer.singleShot(900, self._report_recovered_files)
+
+        self.updates = UpdateManager(lambda: self.cfg, lambda: self.palette, self)
+        self.updates.settings_changed.connect(self._remember_settings)
+        self.updates.quit_requested.connect(self._quit_app)
+
+    def start_background_checks(self):
+        """Update check shortly after the start, then every six hours while running."""
+        QTimer.singleShot(8000, self.updates.check_daily)
+        QTimer.singleShot(2500, self._install_setup_choices)
+        self._update_timer = QTimer(self)
+        self._update_timer.timeout.connect(self.updates.check_daily)
+        self._update_timer.start(6 * 60 * 60 * 1000)
+
+    def _install_setup_choices(self):
+        """Engines ticked in the installer arrive now, one by one, with the app already usable."""
+        from filee_core import features
+        chosen = features.take_setup_choices()
+        if not chosen:
+            return
+        manager = engine_setup.manager()
+        manager.finished.connect(self._on_setup_engine)
+        en = self.cfg.get("language") == "en"
+        self._notify("Dropora", "Adding the features you chose. You can already use the app." if en else
+                     "Menambahkan fitur pilihan Anda. Aplikasi sudah bisa dipakai.", kind="info", duration_ms=6000)
+        for key in chosen:
+            manager.add(key)
+
+    def _on_setup_engine(self, key, error):
+        from filee_core import features
+        if error == "cancelled":
+            return
+        en = self.cfg.get("language") == "en"
+        item = features.find(key)
+        name = item.label_en if en else item.label_id
+        if error:
+            self._notify(name, "Could not be added. Try again on the Engines page." if en else
+                         "Belum bisa ditambahkan. Coba lagi di halaman Mesin.", kind="error", duration_ms=6000)
+        else:
+            self._notify(name, "Ready to use" if en else "Siap dipakai", kind="success", duration_ms=4000)
+
+    def _remember_settings(self, values):
+        self.cfg.update(values)
+        if self.dashboard is not None:
+            self.dashboard.cfg.update(values)
+        save_config(self.cfg)
+
+    def _report_recovered_files(self):
+        names = ", ".join(os.path.basename(path) for path in RECOVERED_FILES)
+        del RECOVERED_FILES[:]
+        lang = self.cfg.get("language", "id")
+        self._notify(tr("cfg_recovered", lang), tr("cfg_recovered_msg", lang).format(names),
+                     kind="error", duration_ms=9000, target_dir=DATA_DIR)
+
     def _notify(self, title, message, kind="info", duration_ms=2600, target_file="", target_dir=""):
         try:
             self.toast.show_toast(
@@ -517,6 +581,7 @@ class FileeApplicationController(QtCore.QObject):
     def _build_tray_menu(self):
         en = str(self.cfg.get("language", "id")) == "en"
         menu = QtWidgets.QMenu()
+        icon_color = self.palette["text"]
         a_home = menu.addAction("Open Home & Settings" if en else "Buka Beranda & Pengaturan")
         a_home.triggered.connect(self.open_dashboard)
         a_pick = menu.addAction("Choose Files to Convert..." if en else "Pilih File untuk Dikonversi...")
@@ -528,25 +593,38 @@ class FileeApplicationController(QtCore.QObject):
         self._act_cancel_job = menu.addAction("Cancel Active Job" if en else "Batalkan Proses Aktif")
         self._act_cancel_job.setEnabled(bool(self.worker is not None and self.worker.isRunning()))
         self._act_cancel_job.triggered.connect(self._cancel_active_job)
-        self._act_clear_queue = menu.addAction("Clear Job Queue (0)" if en else "Bersihkan Antrean (0)")
+        self._act_clear_queue = menu.addAction("Stop All Jobs (0)" if en else "Hentikan Semua Proses (0)")
         self._act_clear_queue.setEnabled(bool(self._job_queue))
         self._act_clear_queue.triggered.connect(self._clear_job_queue)
         menu.addSeparator()
-        a_quit = menu.addAction("Exit Filee Classic" if en else "Keluar Filee Classic")
+        a_quit = menu.addAction("Exit Dropora" if en else "Keluar Dropora")
         a_quit.triggered.connect(self._quit_app)
+        for action, icon in ((a_home, "home"), (a_pick, "file"), (a_project, "edit"), (a_badge, "donut"),
+                             (self._act_cancel_job, "close"), (self._act_clear_queue, "queue"), (a_quit, "power")):
+            action.setIcon(get_svg_icon(icon, icon_color, 16))
         self.tray.setContextMenu(menu)
 
     def _browse_annotation_project(self):
         en = self.cfg.get("language") == "en"
         path, _ = QtWidgets.QFileDialog.getOpenFileName(
             self.dashboard, "Open Annotation Project" if en else "Buka Proyek Anotasi",
-            "", "Filee Annotation Project (*.filee-anotasi)")
+            open_folder(), "Dropora Annotation Project (*.filee-anotasi)")
         if path:
+            remember_open_folder(path)
             self._handle_action([path], "img_annotate")
 
     def _on_tray_activated(self, reason):
         if reason in (QtWidgets.QSystemTrayIcon.DoubleClick, QtWidgets.QSystemTrayIcon.Trigger):
             self.open_dashboard()
+
+    def _style_job_ring(self):
+        still = bool(self.cfg.get("reduce_animations", False) or self.cfg.get("performance_mode", False))
+        self.job_ring.set_look(self.palette, self.cfg.get("language", "id"), still, self.cfg.get("progress_ring_style", "arc"))
+
+    def _job_ring_center(self):
+        """Where the donut was; without a donut just above the pointer, so it does not hide the button."""
+        spot = self.donut.recent_center()
+        return spot if spot is not None else QtGui.QCursor.pos() - QtCore.QPoint(0, 90)
 
     def _position_badge(self):
         screen = QtWidgets.QApplication.desktop().availableGeometry()
@@ -568,14 +646,28 @@ class FileeApplicationController(QtCore.QObject):
         self.cfg["show_floating_badge"] = vis
         save_config(self.cfg)
 
+    def _create_dashboard(self):
+        dash = MainDashboardWindow(self.cfg, self.history, self.palette)
+        dash.files_submitted.connect(self._on_dashboard_files)
+        dash.settings_saved.connect(self._apply_new_settings)
+        dash.history_cleared.connect(self._on_history_cleared)
+        dash.browse_requested.connect(self._browse_files_manual)
+        dash.preset_requested.connect(self._handle_action)
+        dash.quick_action_requested.connect(self._quick_action)
+        dash.cancel_job_requested.connect(self._cancel_active_job)
+        dash.move_job_requested.connect(self._move_pending_job)
+        dash.remove_job_requested.connect(self._remove_pending_job)
+        dash.clear_jobs_requested.connect(self._clear_pending_jobs)
+        dash.use_update_manager(self.updates)
+        return dash
+
     def open_dashboard(self):
         if self.dashboard is None:
-            self.dashboard = MainDashboardWindow(self.cfg, self.history, self.palette)
-            self.dashboard.files_submitted.connect(self._on_dashboard_files)
-            self.dashboard.settings_saved.connect(self._apply_new_settings)
-            self.dashboard.history_cleared.connect(self._on_history_cleared)
-            self.dashboard.browse_requested.connect(self._browse_files_manual)
+            self.dashboard = self._create_dashboard()
         self.dashboard.refresh_history(self.history)
+        self._refresh_queue_view()
+        if self.dashboard.isMinimized():
+            self.dashboard.showNormal()
         self.dashboard.show()
         self.dashboard.raise_()
         self.dashboard.activateWindow()
@@ -589,8 +681,9 @@ class FileeApplicationController(QtCore.QObject):
         self.donut.popup_at(paths, pos.x(), pos.y())
 
     def _browse_files_manual(self):
-        files, _ = QtWidgets.QFileDialog.getOpenFileNames(None, "Pilih File untuk Dikonversi", "", "Semua File (*.*)")
+        files, _ = QtWidgets.QFileDialog.getOpenFileNames(None, "Choose Files to Convert" if self.cfg.get("language") == "en" else "Pilih File untuk Dikonversi", open_folder(), "*.*")
         if files:
+            remember_open_folder(files[0])
             pos = QCursor.pos()
             self.donut.popup_at(files, pos.x(), pos.y())
 
@@ -635,12 +728,70 @@ class FileeApplicationController(QtCore.QObject):
         try:
             return factory(path, *args)
         except (OSError, RuntimeError, ValueError):
-            self._logger.exception("Cannot open file in %s", factory.__name__)
+            self._logger.exception("Cannot open file in %s", getattr(factory, "__name__", "tool"))
             english = self.cfg.get("language") == "en"
             title = "Cannot open file" if english else "File tidak dapat dibuka"
             message = "Check the file format and make sure it can be read." if english else "Periksa format dan pastikan file dapat dibaca."
             QtWidgets.QMessageBox.warning(None, title, os.path.basename(path) + "\n" + message)
             return None
+
+    def _quick_action(self, action_id, files):
+        """Home tiles: ask for fitting files (or check dropped ones), then run the action."""
+        from filee_core.profiles import ALL_IMAGE_EXTS, PDF_EXTS
+        lang = self.cfg.get("language", "id")
+        name = tr({"tool_crop": "qa_crop", "img_compress_custom": "qa_compress", "pdf_merge_order": "qa_merge",
+                   "tool_hide": "qa_hide", "tool_image_edit": "qa_edit"}.get(action_id, "qa_qr"), lang)
+        allowed = None if action_id == "filee_connect" else (PDF_EXTS if action_id == "pdf_merge_order" else ALL_IMAGE_EXTS)
+        if not files:
+            pattern = "*.*" if allowed is None else "{0} ({1})".format(
+                "PDF" if allowed is PDF_EXTS else ("Images" if lang == "en" else "Gambar"),
+                " ".join("*" + ext for ext in sorted(allowed)))
+            files, _ = QtWidgets.QFileDialog.getOpenFileNames(self.dashboard, tr("qa_pick", lang).format(name), open_folder(), pattern)
+            if not files:
+                return
+            remember_open_folder(files[0])
+        if any(not os.path.isfile(path) or (allowed is not None and os.path.splitext(path)[1].lower() not in allowed)
+               for path in files):
+            QtWidgets.QMessageBox.information(self.dashboard, "Dropora", tr("qa_kind", lang).format(name))
+            return
+        if action_id == "pdf_merge_order" and len(files) < 2:
+            QtWidgets.QMessageBox.information(self.dashboard, "Dropora", tr("qa_two", lang))
+            return
+        self._handle_action(files, action_id)
+
+    def _finish_tool(self, action_id, title, created):
+        self._register_watch_ignored_paths(created)
+        self._record_history(action_id, created)
+        en = self.cfg.get("language") == "en"
+        message = ("{0} images saved" if en else "{0} gambar disimpan").format(len(created))
+        self._notify(title, message, kind="success", target_file=created[0], target_dir=os.path.dirname(created[0]))
+
+    def _continue_with_next(self, remaining):
+        """Closing one editor in a series asks whether to skip or stop the series."""
+        en = self.cfg.get("language") == "en"
+        box = QtWidgets.QMessageBox()
+        box.setWindowTitle("Dropora")
+        box.setText(("{0} more images are waiting." if en else "Masih ada {0} gambar.").format(remaining))
+        skip = box.addButton("Next Image" if en else "Gambar Berikutnya", QtWidgets.QMessageBox.AcceptRole)
+        stop = box.addButton("Stop" if en else "Berhenti", QtWidgets.QMessageBox.RejectRole)
+        box.setDefaultButton(skip)
+        box.setEscapeButton(stop)
+        box.exec_()
+        return box.clickedButton() is skip
+
+    def _run_preset(self, files, preset_id):
+        preset = next((p for p in user_presets.load_presets() if p["id"] == preset_id), None)
+        en = self.cfg.get("language") == "en"
+        if preset is None or user_presets.kind_of(files) != preset["kind"]:
+            self._notify("Preset", "This preset does not fit the files." if en else "Preset tidak cocok untuk file ini.",
+                         kind="error")
+            return
+        try:
+            action, extra = user_presets.job_for(preset, files)
+        except ValueError as exc:
+            self._notify(preset["name"], str(exc), kind="error", duration_ms=5000)
+            return
+        self._start_conversion(files, action, extra)
 
     def _handle_action(self, files, action_id):
         if not files:
@@ -653,19 +804,63 @@ class FileeApplicationController(QtCore.QObject):
             "tool_crop": (_tui.CropToolDialog, "Crop" if en else "Crop Gambar", (self.cfg,)),
             "tool_image_edit": (_tui.ImageEditDialog, "Image Edit" if en else "Edit Gambar", (self.cfg,)),
             "tool_hide": (_tui.HideToolDialog, "Hide/Blur" if en else "Sensor Gambar", (self.cfg,)),
-            "img_annotate": (_tui.AnnotateToolDialog, "Annotate" if en else "Anotasi", ()),
+            "img_annotate": (_tui.AnnotateToolDialog, "Annotate" if en else "Anotasi", (None, self.cfg)),
         }
+        if action_id.startswith(user_presets.PREFIX):
+            self._run_preset(files, action_id[len(user_presets.PREFIX):])
+            return
+
+        if action_id == "tool_shift_dates":
+            from filee_core.date_shift import ShiftDatesDialog
+            dlg = ShiftDatesDialog(files, self.cfg)
+            if dlg.exec_() == QtWidgets.QDialog.Accepted and dlg.output_paths:
+                self._finish_tool(action_id, "Shift Dates" if en else "Geser Tanggal", dlg.output_paths)
+            return
+
+        if action_id == "tool_metadata":
+            if not find_exiftool(self.cfg):
+                self._notify("Metadata", "ExifTool is not installed yet. Open Engines and choose Install." if en else
+                             "ExifTool belum terpasang. Buka halaman Mesin lalu klik Pasang.",
+                             kind="error", duration_ms=6000)
+                return
+            from filee_core.metadata_tool import MetadataDialog
+            dlg = self._open_visual_tool(lambda _path, *_a: MetadataDialog(files, self.cfg), files[0])
+            if dlg is not None and dlg.exec_() == QtWidgets.QDialog.Accepted and dlg.output_paths:
+                self._finish_tool(action_id, "Metadata", dlg.output_paths)
+            return
+
+        if action_id == "tool_pdf_sign":
+            from filee_core.pdf_sign import SignPdfDialog
+            created = []
+            for path in files:
+                dlg = self._open_visual_tool(SignPdfDialog, path, self.cfg)
+                if dlg is None:
+                    continue
+                if dlg.exec_() != QtWidgets.QDialog.Accepted:
+                    break
+                created.append(dlg.output_path)
+            if created:
+                self._finish_tool(action_id, "Sign PDF" if en else "Tanda Tangan PDF", created)
+            return
+
         if action_id in image_tools:
             factory, title, args = image_tools[action_id]
             created = []
-            for path in files:
-                dialog = self._open_visual_tool(factory, path, *args)
-                if dialog and dialog.exec_() == QtWidgets.QDialog.Accepted and dialog.output_path:
-                    created.append(dialog.output_path)
+            for index, path in enumerate(files):
+                rest = files[index + 1:]
+                kwargs = {"batch_files": rest} if action_id == "tool_crop" else {}
+                dialog = self._open_visual_tool(lambda *a, f=factory: f(*a, **kwargs), path, *args)
+                if dialog is None:
+                    continue
+                accepted = dialog.exec_() == QtWidgets.QDialog.Accepted
+                if accepted and dialog.output_path:
+                    created.extend(getattr(dialog, "output_paths", None) or [dialog.output_path])
+                if getattr(dialog, "applied_to_all", False) or getattr(dialog, "stop_all", False):
+                    break
+                if not accepted and rest and action_id != "tool_crop" and not self._continue_with_next(len(rest)):
+                    break
             if created:
-                self._record_history(action_id, created)
-                message = ("{0} images saved" if en else "{0} gambar disimpan").format(len(created))
-                self._notify(title, message, kind="success", target_file=created[0])
+                self._finish_tool(action_id, title, created)
             return
 
         if action_id == "batch_rename":
@@ -818,7 +1013,7 @@ class FileeApplicationController(QtCore.QObject):
         elif action_id in ("archive_extract", "zip_extract"):
             # Inspect archive in a background worker with timeout so UI never freezes
             if self._inspect_worker is not None and self._inspect_worker.isRunning():
-                self._notify("Filee Classic", "Sedang memeriksa arsip..." if not en else "Inspecting archive...", kind="info", duration_ms=1800)
+                self._notify("Dropora", "Sedang memeriksa arsip..." if not en else "Inspecting archive...", kind="info", duration_ms=1800)
                 return
             self._inspect_worker = ArchiveInspectWorker(files[0], self.cfg, timeout_sec=6.0)
             self._inspect_worker.inspect_done.connect(
@@ -845,7 +1040,7 @@ class FileeApplicationController(QtCore.QObject):
         self._review_and_start_batch(files, action_id, extra)
 
     def _review_and_start_batch(self, files, action_id, extra):
-        if len(files) > 1:
+        if len(files) > 1 and not self._already_reviewed(files, action_id, extra):
             from filee_core.tools_ui import BatchPreviewDialog
             dialog = BatchPreviewDialog(files, action_id, self.cfg, extra, parent=self.dashboard)
             if dialog.exec_() != QtWidgets.QDialog.Accepted:
@@ -853,13 +1048,60 @@ class FileeApplicationController(QtCore.QObject):
             extra = dict(extra, batch_review=dialog.rows)
         self._start_conversion(files, action_id, extra)
 
+    def _already_reviewed(self, files, action_id, extra):
+        """The merge dialog already showed order, name and folder. Ask again only on a problem."""
+        if not extra.get("output_stem"):
+            return False
+        rows = batch_preview(files, action_id, self.cfg, extra)
+        return len(rows) == 1 and isinstance(rows[0]["source"], tuple) and rows[0]["status"] in ("ready", "renamed")
+
+    def _job_label(self, files, action):
+        lang = self.cfg.get("language", "id")
+        if self.dashboard is not None:
+            action = self.dashboard._action_label(action)
+        return tr("q_job_label", lang).format(action, len(files))
+
+    def _refresh_queue_view(self):
+        dash = self.__dict__.get("dashboard")
+        if dash is None:
+            return
+        active = self.__dict__.get("_active_job")
+        dash._ambient.set_paused(bool(active))
+        dash.queue_page.set_jobs(
+            self._job_label(*active) if active else "", self.__dict__.get("_active_percent", 0),
+            [self._job_label(files, action) for files, action, _extra in self._job_queue])
+
+    def _on_job_progress(self, percent, _message):
+        self._active_percent = percent
+        if self.dashboard is not None:
+            self.dashboard.queue_page.set_progress(percent)
+
+    def _move_pending_job(self, index, delta):
+        target = index + delta
+        if 0 <= index < len(self._job_queue) and 0 <= target < len(self._job_queue):
+            self._job_queue.insert(target, self._job_queue.pop(index))
+            self._refresh_queue_view()
+
+    def _remove_pending_job(self, index):
+        if 0 <= index < len(self._job_queue):
+            self._job_queue.pop(index)[2].pop("password", None)
+            self._update_queue_tray_action()
+
+    def _clear_pending_jobs(self):
+        """Drop waiting jobs only; the running job continues."""
+        for _files, _action, extra in self._job_queue:
+            extra.pop("password", None)
+        self._job_queue.clear()
+        self._update_queue_tray_action()
+
     def _update_queue_tray_action(self):
+        self._refresh_queue_view()
         act = self.__dict__.get("_act_clear_queue")
         if act is not None:
             en = str(self.cfg.get("language", "id")) == "en"
             q = self.__dict__.get("_job_queue") or []
             n = len(q)
-            lbl = "Clear Job Queue ({0})".format(n) if en else "Bersihkan Antrean ({0})".format(n)
+            lbl = "Stop All Jobs ({0})".format(n) if en else "Hentikan Semua Proses ({0})".format(n)
             act.setText(lbl)
             act.setEnabled(n > 0)
 
@@ -881,7 +1123,7 @@ class FileeApplicationController(QtCore.QObject):
         if logger is not None:
             logger.info("Job queue cleared (%d pending jobs removed)", dropped)
         self._notify(
-            "Filee Classic",
+            "Dropora",
             "Queue cleared ({0} cancelled)".format(dropped) if en else "Antrean dibersihkan ({0} dibatalkan)".format(dropped),
             kind="info",
             duration_ms=2200,
@@ -895,7 +1137,7 @@ class FileeApplicationController(QtCore.QObject):
             if logger is not None:
                 logger.info("Active conversion job cancellation requested by user")
             self._notify(
-                "Filee Classic",
+                "Dropora",
                 "Cancelling active job..." if en else "Membatalkan proses aktif...",
                 kind="info",
                 duration_ms=2200,
@@ -917,27 +1159,20 @@ class FileeApplicationController(QtCore.QObject):
             if logger is not None:
                 logger.info("Enqueued job #%d (action=%s, files=%d)", pos, action_id, len(files))
             self._notify(
-                "Filee Classic",
+                "Dropora",
                 "Added to queue (#{0})".format(pos) if en else "Ditambahkan ke antrean (#{0})".format(pos),
                 kind="info",
                 duration_ms=2200,
             )
             return
-        if not self.badge.isVisible():
+        self._active_job = (list(files), action_id)
+        self._active_percent = 0
+        # A ring reports a job the user started, watch-folder jobs use the badge.
+        if is_watch_job and not self.badge.isVisible():
             self.badge.show()
         self.badge.set_progress(True, 5)
         if not is_watch_job:
-            if self._job_progress_dialog is None:
-                self._job_progress_dialog = JobProgressDialog(
-                    self.palette,
-                    self.cfg.get("language", "id"),
-                    cancel_callback=self._cancel_active_job,
-                )
-            self._job_progress_dialog.begin(
-                len(files),
-                os.path.basename(files[0]) if files else "",
-                language=self.cfg.get("language", "id"),
-            )
+            self.job_ring.begin(len(files), self._job_ring_center())
         self._watch_active_inputs = list(files) if (isinstance(extra, dict) and extra.get("watch_rule")) else []
         # Strip password from callback extra dict to minimize secret reference lifetime
         cb_extra = {k: v for k, v in (extra or {}).items() if k != "password"} if isinstance(extra, dict) else {}
@@ -946,8 +1181,9 @@ class FileeApplicationController(QtCore.QObject):
             logger.info("Starting job (action=%s, files=%d)", action_id, len(files))
         self.worker = ConversionWorker(files, action_id, self.cfg, extra_params=extra)
         self.worker.progress_changed.connect(lambda pct, _msg: self.badge.set_progress(True, pct))
-        if not is_watch_job and self._job_progress_dialog is not None:
-            self.worker.progress_changed.connect(self._job_progress_dialog.update_progress)
+        self.worker.progress_changed.connect(self._on_job_progress)
+        if not is_watch_job:
+            self.worker.progress_changed.connect(self.job_ring.update_progress)
         self.worker.finished_batch.connect(lambda ok, msg, odir, created: self._on_conversion_finished(action_id, ok, msg, odir, created, cb_extra))
         if self._act_cancel_job is not None:
             self._act_cancel_job.setEnabled(True)
@@ -976,11 +1212,8 @@ class FileeApplicationController(QtCore.QObject):
                     self._watch_seen[wf_dir].add(bname)
 
     def _on_conversion_finished(self, action_id, success, message, out_dir, created, extra=None):
-        self.badge.set_progress(False, 0)
         if self._act_cancel_job is not None:
             self._act_cancel_job.setEnabled(False)
-        if not self.cfg.get("show_floating_badge", False):
-            self.badge.hide()
 
         # Anti-loop protection: register all generated outputs before polling resumes
         if created:
@@ -1004,6 +1237,8 @@ class FileeApplicationController(QtCore.QObject):
                         self._watch_seen[wf_folder].discard(os.path.basename(inp))
         self._watch_active_inputs = []
 
+        self._active_job = None
+        self._refresh_queue_view()
         if created:
             self._record_history(action_id, created)
         first_f = created[0] if created else ""
@@ -1036,24 +1271,26 @@ class FileeApplicationController(QtCore.QObject):
             short_m = message
         if en:
             short_m = ui_text(short_m, "en")
-        self._notify(
-            title_t,
-            short_m,
-            kind="success" if success and not failed_inputs else "error",
-            duration_ms=2800 if success and not failed_inputs else 5000,
-            target_file=first_f,
-            target_dir=out_dir if created else "",
-        )
+        watch_job = isinstance(extra, dict) and extra.get("watch_rule")
+        # A compression report opens by itself and says the same in more detail.
+        if watch_job or not (success and report.get("compression")):
+            self._notify(
+                title_t,
+                short_m,
+                kind="success" if success and not failed_inputs else "error",
+                duration_ms=4500 if success and not failed_inputs else 9000,
+                target_file=first_f,
+                target_dir=out_dir if created else "",
+            )
+        set_badge_result = getattr(self.badge, "set_result", None)
+        if callable(set_badge_result):
+            set_badge_result(bool(success and not failed_inputs))
+        else:
+            self.badge.set_progress(False, 100 if success and not failed_inputs else 0)
+        if not self.cfg.get("show_floating_badge", False):
+            QTimer.singleShot(2200, self._hide_completed_badge)
         if not (isinstance(extra, dict) and extra.get("watch_rule")):
-            progress_dialog = self.__dict__.get("_job_progress_dialog")
-            if progress_dialog is not None:
-                progress_dialog.finish(
-                    bool(success and not failed_inputs),
-                    title_t,
-                    short_m,
-                    out_dir if created else "",
-                    cancelled=cancelled,
-                )
+            self.job_ring.finish(bool(success and not failed_inputs), cancelled=cancelled)
 
         # Honest post-compression report dialog (Target vs Actual + optional harder pass)
         comp_reports = report.get("compression") if success else None
@@ -1091,15 +1328,16 @@ class FileeApplicationController(QtCore.QObject):
             else:
                 logger.warning("Job ended without success (action=%s): %s", action_id, message)
 
-        if success and self.cfg.get("open_folder_after", False) and out_dir and os.path.isdir(out_dir) and IS_WINDOWS:
-            try:
-                os.startfile(out_dir)
-            except Exception:
-                pass
+        if success and self.cfg.get("open_folder_after", False) and out_dir and os.path.isdir(out_dir):
+            open_path(out_dir)
 
         if self.__dict__.get("_job_queue") and not self.__dict__.get("_queue_scheduled"):
             self._queue_scheduled = True
             QTimer.singleShot(80, lambda: self._run_next_queued_job())
+
+    def _hide_completed_badge(self):
+        if getattr(self.badge, "completed", False) and not self.cfg.get("show_floating_badge", False):
+            self.badge.hide()
 
     def _run_next_queued_job(self):
         q = self.__dict__.get("_job_queue")
@@ -1117,9 +1355,10 @@ class FileeApplicationController(QtCore.QObject):
     def _record_history(self, action_id, created_paths):
         if self.cfg.get("no_history", False):
             return
-        now_s = datetime.datetime.now().strftime("%H:%M:%S")
+        now = datetime.datetime.now()
         for p in created_paths:
-            self.history.insert(0, {"time": now_s, "action": action_id, "output": p})
+            self.history.insert(0, {"date": now.strftime("%Y-%m-%d"), "time": now.strftime("%H:%M:%S"),
+                                    "action": action_id, "output": p})
         limit = max(50, int(self.cfg.get("history_limit", 100)))
         self.history = self.history[:limit]
         save_history(self.history, limit=limit)
@@ -1231,6 +1470,11 @@ class FileeApplicationController(QtCore.QObject):
             self.cfg.get("theme_file"),
             self.cfg.get("theme_mode"),
             self.cfg.get("custom_accent", ""),
+            bool(self.cfg.get("performance_mode", False)),
+            bool(self.cfg.get("ambient_motion", True)),
+            bool(self.cfg.get("reduce_animations", False)),
+            int(self.cfg.get("panel_opacity", 72)),
+            self.cfg.get("donut_style", "auto"),
             int(self.cfg.get("corner_radius", 14)),
             int(self.cfg.get("ui_scale", 100)),
         )
@@ -1241,22 +1485,26 @@ class FileeApplicationController(QtCore.QObject):
             self.cfg.get("theme_file"),
             self.cfg.get("theme_mode"),
             self.cfg.get("custom_accent", ""),
+            bool(self.cfg.get("performance_mode", False)),
+            bool(self.cfg.get("ambient_motion", True)),
+            bool(self.cfg.get("reduce_animations", False)),
+            int(self.cfg.get("panel_opacity", 72)),
+            self.cfg.get("donut_style", "auto"),
             int(self.cfg.get("corner_radius", 14)),
             int(self.cfg.get("ui_scale", 100)),
         )
         visual_changed = (new_visual != old_visual)
         if visual_changed:
-            self.palette = load_theme_palette(
-                self.cfg["theme_file"],
-                self.cfg["theme_mode"],
-                self.cfg.get("custom_accent", ""),
-            )
+            self.palette = load_palette(self.cfg)
             self.donut.update_palette(self.palette)
             self.badge.update_palette(self.palette)
+            self._build_tray_menu()
         self.donut.disabled_actions = list(self.cfg.get("disabled_actions", []))
+        self.donut.menu_order = dict(self.cfg.get("menu_order", {}))
         self.donut.apply_look(self.cfg)
         self.badge.set_ring_style(self.cfg.get("progress_ring_style", "arc"))
         self.badge.setVisible(bool(self.cfg.get("show_floating_badge", False)))
+        self._style_job_ring()
         self.toast.update_config(self.palette, self.cfg)
         self.tray.setVisible(bool(self.cfg.get("show_tray_icon", True)))
         self.monitor.drag_enabled = bool(self.cfg.get("ctrl_drag_enabled", True))
@@ -1280,11 +1528,8 @@ class FileeApplicationController(QtCore.QObject):
                 old_dash = self.dashboard
                 cur_page = old_dash.stack.currentIndex()
                 geo = old_dash.geometry()
-                new_dash = MainDashboardWindow(self.cfg, self.history, self.palette)
-                new_dash.files_submitted.connect(self._on_dashboard_files)
-                new_dash.settings_saved.connect(self._apply_new_settings)
-                new_dash.history_cleared.connect(self._on_history_cleared)
-                new_dash.browse_requested.connect(self._browse_files_manual)
+                new_dash = self._create_dashboard()
+                new_dash.queue_page.add_files(old_dash.queue_page.files())
                 new_dash.setGeometry(geo)
                 new_dash._switch_page(cur_page)
                 new_dash.show()
@@ -1292,6 +1537,7 @@ class FileeApplicationController(QtCore.QObject):
                 old_dash.deleteLater()
                 self.dashboard = new_dash
                 self._build_tray_menu()
+                self._refresh_queue_view()
             elif visual_changed:
                 self.dashboard.apply_palette(self.palette)
         elif visual_changed:
@@ -1303,6 +1549,9 @@ class FileeApplicationController(QtCore.QObject):
 
     def _quit_app(self):
         self.watch_timer.stop()
+        if "updates" in self.__dict__:
+            self.updates.stop()
+        engine_setup.stop_worker()
         q = self.__dict__.get("_job_queue")
         if q:
             for _fs, _aid, ex in q:
@@ -1314,7 +1563,7 @@ class FileeApplicationController(QtCore.QObject):
             self.worker.wait(3000)
         logger = self.__dict__.get("_logger")
         if logger is not None:
-            logger.info("Filee Classic shutting down cleanly")
+            logger.info("Dropora shutting down cleanly")
         self.monitor.stop()
         self.monitor.wait(800)
         self.tray.hide()
@@ -1326,8 +1575,8 @@ class FileeApplicationController(QtCore.QObject):
 # ---------------------------------------------------------------------------
 def run_cli_mode(argv):
     if "--help" in argv or "-h" in argv or len(argv) < 2:
-        print("Filee Win7 CLI Usage:")
-        print("  Filee_Win7.exe convert <files...> --to <png|jpg|webp|pdf|tiff|bmp|ico|mp4|mp3|wav|flac|zip>")
+        print("Dropora CLI Usage:")
+        print("  Dropora.exe convert <files...> --to <png|jpg|webp|pdf|tiff|bmp|ico|mp4|mp3|wav|flac|txt|zip>")
         return 0
     if argv[0].lower() == "convert":
         target = ""
@@ -1351,6 +1600,16 @@ def run_cli_mode(argv):
         if not aid or not files:
             print("[ERROR] Target format atau file tidak valid.")
             return 1
+        from filee_core.profiles import ALL_IMAGE_EXTS
+        if target == "txt" and all(os.path.splitext(f)[1].lower() in ALL_IMAGE_EXTS for f in files):
+            aid = "img_ocr_txt"
+        from filee_core.extra_actions import BOOK_EXTS, MAIL_EXTS, POSTSCRIPT_EXTS
+        kinds = {os.path.splitext(f)[1].lower() for f in files}
+        for extensions, actions in ((BOOK_EXTS, {"pdf": "book_pdf", "txt": "book_txt"}),
+                                    (MAIL_EXTS, {"pdf": "mail_pdf", "html": "mail_html", "txt": "mail_txt"}),
+                                    (POSTSCRIPT_EXTS, {"pdf": "ps_pdf", "png": "ps_png"})):
+            if kinds <= extensions:
+                aid = actions.get(target, aid)
         # Smart override if input is PDF and target is PNG/JPG
         if all(f.lower().endswith(".pdf") for f in files):
             if target == "png":
@@ -1402,8 +1661,14 @@ def main():
     QtWidgets.QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
     app = QtWidgets.QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
+    app.setWindowIcon(QIcon(get_resource_path(os.path.join("assets", "filee.ico"))))
 
+    first_start = not os.path.exists(CONFIG_PATH)
+    if first_start and system_check.tier(system_check.read_system()) == "light":
+        # New installation on a small computer: start with the light look.
+        save_config(dict(load_config(), performance_mode=True))
     ctrl = FileeApplicationController(app)
+    ctrl.start_background_checks()
     tray_only = any(a.lower() in ("--tray", "--minimized", "-m") for a in args)
     if file_args:
         ctrl.enqueue_cli_files(file_args)
@@ -1419,7 +1684,7 @@ def main():
             tray_hint = "Ctrl + Drag in Explorer" if en else "Ctrl + Seret file di Explorer"
         if tray_only:
             ctrl._notify(
-                "Filee Classic Ready" if en else "Filee Classic Aktif",
+                "Dropora Ready" if en else "Dropora Aktif",
                 tray_hint,
                 kind="info",
                 duration_ms=2200,

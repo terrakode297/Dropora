@@ -7,9 +7,10 @@ datas = [
     ('LICENSE', '.'),
     ('LICENSES', 'LICENSES'),
     ('THIRD_PARTY_NOTICES.md', '.'),
+    ('CHANGELOG.md', '.'),
 ]
 binaries = []
-hiddenimports = ['PyQt5.QtSvg', 'PyQt5.QtPrintSupport', 'PyQt5.QtNetwork', 'pillow_heif', 'psd_tools', 'fitz', 'pdf2docx', 'docx', 'docx.shared', 'cv2', 'numpy', 'qrcode', 'win32com.client', 'pythoncom', 'filee_core.win7_compat', 'filee_core.logging_utils', 'filee_core.archive_ops', 'filee_core.output_naming', 'filee_core.icons', 'filee_core.i18n', 'filee_core.profiles', 'filee_core.converters', 'filee_core.file_ops', 'filee_core.tools_ui', 'filee_core.donut_menu', 'filee_core.toast', 'filee_core.main_window']
+hiddenimports = ['PyQt5.QtSvg', 'PyQt5.QtPrintSupport', 'PyQt5.QtNetwork', 'pillow_heif', 'psd_tools', 'fitz', 'pdf2docx', 'docx', 'docx.shared', 'cv2', 'numpy', 'qrcode', 'win32com.client', 'pythoncom', 'filee_core.win7_compat', 'filee_core.logging_utils', 'filee_core.archive_ops', 'filee_core.output_naming', 'filee_core.icons', 'filee_core.i18n', 'filee_core.profiles', 'filee_core.converters', 'filee_core.file_ops', 'filee_core.tools_ui', 'filee_core.donut_menu', 'filee_core.toast', 'filee_core.main_window', 'filee_core.theme_tokens', 'filee_core.glass', 'filee_core.motion', 'filee_core.dialog_common', 'filee_core.crop_tool', 'filee_core.widgets', 'filee_core.queue_panel', 'filee_core.presets', 'filee_core.date_shift', 'filee_core.system_check', 'filee_core.downloads', 'filee_core.engine_setup', 'filee_core.update_ui', 'filee_core.ocr', 'filee_core.image_edits', 'filee_core.menu_order', 'filee_core.about_page', 'filee_core.features', 'filee_core.extra_actions', 'filee_core.extra_ops', 'filee_core.pdf_sign', 'filee_core.metadata_tool', 'pyzstd', 'certifi']
 tmp_ret = collect_all('py7zr')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 
@@ -52,7 +53,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='Filee_Win7',
+    name='Dropora',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -75,5 +76,5 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[],
-    name='Filee_Win7',
+    name='Dropora',
 )

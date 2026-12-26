@@ -1,0 +1,49 @@
+{
+  "name": "Warm Paper",
+  "label": {
+    "id": [
+      "Warm Paper",
+      "Krem hangat, nyaman di mata"
+    ],
+    "en": [
+      "Warm Paper",
+      "Warm cream, easy on eyes"
+    ]
+  },
+  "order": 4,
+  "light": {
+    "page": "#F6EFE2",
+    "surface": "#FFFAF0",
+    "surfaceAlt": "#F1E7D5",
+    "hover": "#E8DCC6",
+    "border": "#DCCDB2",
+    "accent": "#9A4F1C",
+    "text": "#33291D",
+    "textSecondary": "#655743",
+    "danger": "#A8271C",
+    "warning": "#7F4C00",
+    "success": "#3F6212",
+    "accentSoft": "#F0E0D0",
+    "accentFaint": "#F9F0E3"
+  },
+  "dark": {
+    "page": "#231D17",
+    "surface": "#2F2821",
+    "surfaceAlt": "#3B332A",
+    "hover": "#463D32",
+    "border": "#554A3C",
+    "accent": "#E5A667",
+    "text": "#F7EEDF",
+    "textSecondary": "#C9BBA5",
+    "danger": "#FF9C8F",
+    "warning": "#F0B860",
+    "success": "#A9CF7A",
+    "accentSoft": "#5E4933",
+    "accentFaint": "#453729"
+  },
+  "group": "modern",
+  "motion": {
+    "effect": "none",
+    "transition": "fade"
+  }
+}

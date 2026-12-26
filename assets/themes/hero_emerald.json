@@ -1,0 +1,103 @@
+{
+  "name": "Cahaya Zamrud",
+  "label": {
+    "id": [
+      "Cahaya Zamrud",
+      "Energi hijau dari angkasa"
+    ],
+    "en": [
+      "Cahaya Zamrud",
+      "Green energy from space"
+    ]
+  },
+  "group": "hero",
+  "order": 27,
+  "motion": {
+    "effect": "pulse",
+    "transition": "zoom"
+  },
+  "dark": {
+    "page": "#03120B",
+    "surface": "#0A2116",
+    "surfaceAlt": "#113122",
+    "hover": "#254335",
+    "border": "#2A5E43",
+    "accent": "#4BF08F",
+    "text": "#EDFCF3",
+    "textSecondary": "#A4CDB6",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#1B5735",
+    "accentFaint": "#123A25",
+    "glass": {
+      "panel": "#162C22",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#0E8A4A",
+          0.06,
+          0.04,
+          0.62,
+          0.44000000000000006
+        ],
+        [
+          "#0B4D3A",
+          0.96,
+          0.1,
+          0.56,
+          0.36800000000000005
+        ],
+        [
+          "#19C06A",
+          0.74,
+          1.02,
+          0.6,
+          0.336
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#ECF8F1",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#DEF2E6",
+    "hover": "#CBDFD4",
+    "border": "#B2D8C1",
+    "accent": "#0B6B3A",
+    "text": "#08241A",
+    "textSecondary": "#3E6151",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#DAE9E1",
+    "accentFaint": "#F0F6F3",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#A3EBC2",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#C5F2DB",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#8FE0B2",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  }
+}

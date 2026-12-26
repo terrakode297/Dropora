@@ -1,0 +1,104 @@
+{
+  "layout": "dock",
+  "name": "Gaya macOS",
+  "label": {
+    "id": [
+      "Gaya macOS",
+      "Biru sistem, kaca halus"
+    ],
+    "en": [
+      "Gaya macOS",
+      "System blue, soft glass"
+    ]
+  },
+  "group": "system",
+  "order": 54,
+  "motion": {
+    "effect": "drift",
+    "transition": "zoom"
+  },
+  "dark": {
+    "page": "#1E1E1E",
+    "surface": "#2A2A2D",
+    "surfaceAlt": "#38383C",
+    "hover": "#4A4A4E",
+    "border": "#4D4D52",
+    "accent": "#0A84FF",
+    "text": "#FFFFFF",
+    "textSecondary": "#BDBDC4",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#224164",
+    "accentFaint": "#263546",
+    "glass": {
+      "panel": "#353538",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#5E5CE6",
+          0.06,
+          0.04,
+          0.62,
+          0.41250000000000003
+        ],
+        [
+          "#0A84FF",
+          0.96,
+          0.1,
+          0.56,
+          0.34500000000000003
+        ],
+        [
+          "#BF5AF2",
+          0.74,
+          1.02,
+          0.6,
+          0.315
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#ECECEC",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#F2F2F5",
+    "hover": "#DFDFE2",
+    "border": "#D0D0D6",
+    "accent": "#0066D6",
+    "text": "#1D1D1F",
+    "textSecondary": "#5B5B61",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#D9E8F9",
+    "accentFaint": "#F0F6FD",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#A8CDFF",
+          0.06,
+          0.04,
+          0.62,
+          0.6050000000000001
+        ],
+        [
+          "#E3C8FB",
+          0.96,
+          0.1,
+          0.56,
+          0.5060000000000001
+        ],
+        [
+          "#FFD5C2",
+          0.74,
+          1.02,
+          0.6,
+          0.462
+        ]
+      ]
+    }
+  }
+}

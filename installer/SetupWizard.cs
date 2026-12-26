@@ -11,14 +11,14 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("Filee Classic Setup")]
-[assembly: AssemblyDescription("Installer resmi Filee Classic — Offline File Converter & Donut Menu")]
-[assembly: AssemblyCompany("Filee Classic")]
-[assembly: AssemblyProduct("Filee Classic")]
-[assembly: AssemblyVersion("1.0.4.0")]
-[assembly: AssemblyFileVersion("1.0.4.0")]
+[assembly: AssemblyTitle("Dropora Setup")]
+[assembly: AssemblyDescription("Installer resmi Dropora — Offline File Converter & Donut Menu")]
+[assembly: AssemblyCompany("Dropora")]
+[assembly: AssemblyProduct("Dropora")]
+[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyFileVersion("1.5.0.0")]
 
-namespace FileeSetup
+namespace DroporaSetup
 {
     static class Theme
     {
@@ -36,14 +36,14 @@ namespace FileeSetup
 
     static class Program
     {
-        public const string AppName = "Filee Classic";
-        public const string ShortName = "Filee Classic";
-        public const string AppVersion = "1.0.4";
-        public const string AppPublisher = "Filee Classic";
-        public const string ExeName = "Filee_Win7.exe";
+        public const string AppName = "Dropora";
+        public const string ShortName = "Dropora";
+        public const string AppVersion = "1.5.0";
+        public const string AppPublisher = "Dropora";
+        public const string ExeName = "Dropora.exe";
         public const string RunRegPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        public const string RunValueName = "FileeWin7Portable";
-        public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Filee_Win7";
+        public const string RunValueName = "Dropora";
+        public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Dropora";
 
         [STAThread]
         static int Main(string[] args)
@@ -130,7 +130,7 @@ namespace FileeSetup
                     catch (InvalidOperationException) { continue; }
 
                     if (string.Equals(executable, target, StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidOperationException("Tutup Filee di folder tujuan sebelum melanjutkan.");
+                        throw new InvalidOperationException("Tutup Dropora di folder tujuan sebelum melanjutkan.");
                 }
             }
         }
@@ -145,7 +145,7 @@ namespace FileeSetup
                 throw new InvalidOperationException("Folder tujuan berupa tautan atau junction.");
             Directory.CreateDirectory(root);
 
-            using (Stream input = GetEmbedded("Filee_Win7_Payload.zip"))
+            using (Stream input = GetEmbedded("Dropora_Payload.zip"))
             {
                 if (input == null) throw new InvalidOperationException("Paket aplikasi tidak tersedia.");
                 using (ZipArchive archive = new ZipArchive(input, ZipArchiveMode.Read))
@@ -158,8 +158,8 @@ namespace FileeSetup
                         if (!target.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                             throw new InvalidOperationException("Path paket tidak valid: " + entry.FullName);
                         string relative = target.Substring(prefix.Length);
-                        if (relative.StartsWith("filee_data" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-                            || string.Equals(relative, "filee_data", StringComparison.OrdinalIgnoreCase)
+                        if (relative.StartsWith("dropora_data" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(relative, "dropora_data", StringComparison.OrdinalIgnoreCase)
                             || string.Equals(relative, "portable.flag", StringComparison.OrdinalIgnoreCase))
                             continue;
 
@@ -420,7 +420,7 @@ namespace FileeSetup
 
             if (Mode == GraphicMode.DonutLogo)
             {
-                // Draw clean Filee Donut ring + center logo
+                // Draw clean Dropora Donut ring + center logo
                 Color[] segCols = new Color[] {
                     Theme.Accent,
                     Color.FromArgb(148, 226, 213),
@@ -583,20 +583,20 @@ namespace FileeSetup
 
             string defaultDir = !string.IsNullOrEmpty(existingInstallDir)
                 ? existingInstallDir
-                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Filee");
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Dropora");
             txtDest.Text = defaultDir;
             txtDest.Font = new Font("Segoe UI", 9.5f);
             txtDest.BackColor = Theme.Surface;
             txtDest.ForeColor = Theme.Text;
 
-            cbContext.Text = "Tambahkan menu klik kanan Explorer \"Convert with Filee\"";
+            cbContext.Text = "Tambahkan menu klik kanan Explorer \"Convert with Dropora\"";
             cbContext.Checked = true;
-            cbStartup.Text = "Jalankan Filee otomatis saat Windows dinyalakan";
+            cbStartup.Text = "Jalankan Dropora otomatis saat Windows dinyalakan";
             cbStartup.Checked = true;
             cbDesktop.Text = "Buat pintasan (shortcut) di Desktop";
             cbDesktop.Checked = true;
 
-            cbDelSettings.Text = "Hapus juga pengaturan, riwayat & data pengguna (%APPDATA%\\Filee)";
+            cbDelSettings.Text = "Hapus juga pengaturan, riwayat & data pengguna (%APPDATA%\\Dropora)";
             cbDelSettings.Checked = false;
             cbDelSettings.CheckedChanged += (s, e) => deleteSettingsOnUninstall = cbDelSettings.Checked;
 
@@ -608,7 +608,7 @@ namespace FileeSetup
             base.OnPaint(e);
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            // Subtle Filee Soft radial warmth + card outline
+            // Subtle Dropora Soft radial warmth + card outline
             using (GraphicsPath gp = GfxUtil.RoundedRect(new Rectangle(0, 0, Width - 1, Height - 1), 20))
             using (Pen borderPen = new Pen(Theme.Border, 1.5f))
             {
@@ -628,7 +628,7 @@ namespace FileeSetup
 
                 Label lblName = new Label
                 {
-                    Text = "Filee Classic",
+                    Text = "Dropora",
                     Font = new Font("Segoe UI", 21, FontStyle.Bold),
                     ForeColor = Theme.Text,
                     AutoSize = true,
@@ -653,7 +653,7 @@ namespace FileeSetup
                 Label lblSub = new Label
                 {
                     Text = !string.IsNullOrEmpty(existingInstallDir)
-                        ? "Perbarui instalasi Filee di Windows 7 SP1 Anda ke versi terbaru."
+                        ? "Perbarui instalasi Dropora di Windows 7 SP1 Anda ke versi terbaru."
                         : "Konverter file offline lossless & Donut Menu cepat untuk Windows 7 SP1.",
                     Font = new Font("Segoe UI", 10f),
                     ForeColor = Theme.TextMuted,
@@ -664,7 +664,7 @@ namespace FileeSetup
                 };
 
                 PillButton btnInstall = new PillButton(
-                    !string.IsNullOrEmpty(existingInstallDir) ? "Perbarui Filee Classic" : "Pasang Filee Classic",
+                    !string.IsNullOrEmpty(existingInstallDir) ? "Perbarui Dropora" : "Pasang Dropora",
                     PillButton.Kind.Primary
                 );
                 btnInstall.Size = new Size(240, 46);
@@ -737,9 +737,9 @@ namespace FileeSetup
                     {
                         fbd.SelectedPath = txtDest.Text;
                         if (fbd.ShowDialog() == DialogResult.OK)
-                            txtDest.Text = fbd.SelectedPath.EndsWith("Filee", StringComparison.OrdinalIgnoreCase)
+                            txtDest.Text = fbd.SelectedPath.EndsWith("Dropora", StringComparison.OrdinalIgnoreCase)
                                 ? fbd.SelectedPath
-                                : Path.Combine(fbd.SelectedPath, "Filee");
+                                : Path.Combine(fbd.SelectedPath, "Dropora");
                     }
                 };
 
@@ -765,7 +765,7 @@ namespace FileeSetup
                     Location = new Point(22, sheet.Height - 44),
                     AutoSize = true
                 };
-                PillButton btnGo = new PillButton("Pasang Filee Classic", PillButton.Kind.Primary);
+                PillButton btnGo = new PillButton("Pasang Dropora", PillButton.Kind.Primary);
                 btnGo.Size = new Size(210, 42);
                 btnGo.Location = new Point(sheet.Width - 230, sheet.Height - 56);
                 btnGo.Click += (s, e) => BeginInstall();
@@ -783,7 +783,7 @@ namespace FileeSetup
 
                 lblProgTitle = new Label
                 {
-                    Text = isUninstallMode ? "Sedang menghapus Filee..." : "Sedang memasang Filee...",
+                    Text = isUninstallMode ? "Sedang menghapus Dropora..." : "Sedang memasang Dropora...",
                     Font = new Font("Segoe UI", 14, FontStyle.Bold),
                     ForeColor = Theme.Text,
                     TextAlign = ContentAlignment.MiddleCenter,
@@ -823,7 +823,7 @@ namespace FileeSetup
 
                 Label lblT = new Label
                 {
-                    Text = "Filee Classic berhasil dipasang!",
+                    Text = "Dropora berhasil dipasang!",
                     Font = new Font("Segoe UI", 18, FontStyle.Bold),
                     ForeColor = Theme.Text,
                     TextAlign = ContentAlignment.MiddleCenter,
@@ -847,7 +847,7 @@ namespace FileeSetup
                 btnDoneClose.Location = new Point(Width / 2 - 175, hostPanel.Height - 72);
                 btnDoneClose.Click += (s, e) => Close();
 
-                PillButton btnLaunch = new PillButton("Buka Jendela Filee", PillButton.Kind.Primary);
+                PillButton btnLaunch = new PillButton("Buka Jendela Dropora", PillButton.Kind.Primary);
                 btnLaunch.Size = new Size(220, 44);
                 btnLaunch.Location = new Point(Width / 2 - 30, hostPanel.Height - 72);
                 btnLaunch.Click += (s, e) =>
@@ -911,7 +911,7 @@ namespace FileeSetup
 
                 Label lblT = new Label
                 {
-                    Text = "Hapus Filee Classic?",
+                    Text = "Hapus Dropora?",
                     Font = new Font("Segoe UI", 18, FontStyle.Bold),
                     ForeColor = Theme.Text,
                     TextAlign = ContentAlignment.MiddleCenter,
@@ -964,7 +964,7 @@ namespace FileeSetup
                 btnCancel.Location = new Point(Width / 2 - 165, hostPanel.Height - 70);
                 btnCancel.Click += (s, e) => Close();
 
-                PillButton btnUninst = new PillButton("Hapus Filee Classic", PillButton.Kind.Primary);
+                PillButton btnUninst = new PillButton("Hapus Dropora", PillButton.Kind.Primary);
                 btnUninst.Size = new Size(210, 44);
                 btnUninst.Location = new Point(Width / 2 - 15, hostPanel.Height - 70);
                 btnUninst.Click += (s, e) => BeginUninstall();
@@ -978,7 +978,7 @@ namespace FileeSetup
 
                 Label lblT = new Label
                 {
-                    Text = "Filee Classic telah dihapus",
+                    Text = "Dropora telah dihapus",
                     Font = new Font("Segoe UI", 18, FontStyle.Bold),
                     ForeColor = Theme.Text,
                     TextAlign = ContentAlignment.MiddleCenter,
@@ -1088,7 +1088,7 @@ namespace FileeSetup
                 File.Copy(Application.ExecutablePath, uninstExe, true);
 
                 Report(86, "Membuat pintasan Desktop & Start Menu...");
-                string startMenu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Filee");
+                string startMenu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Dropora");
                 Directory.CreateDirectory(startMenu);
                 Program.CreateShortcut(installedExe, Path.Combine(startMenu, Program.AppName + ".lnk"), icoPath, "");
                 Program.CreateShortcut(uninstExe, Path.Combine(startMenu, "Hapus " + Program.AppName + ".lnk"), icoPath, "--uninstall");
@@ -1096,23 +1096,38 @@ namespace FileeSetup
                 if (cbDesktop.Checked)
                 {
                     string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-                    Program.CreateShortcut(installedExe, Path.Combine(desktop, "Filee Classic.lnk"), icoPath, "");
+                    Program.CreateShortcut(installedExe, Path.Combine(desktop, "Dropora.lnk"), icoPath, "");
                 }
 
                 Report(93, "Menerapkan integrasi Windows Explorer & Startup...");
                 if (cbContext.Checked)
                 {
-                    foreach (string sub in new string[] { @"Software\Classes\*\shell\FileeConvert", @"Software\Classes\Directory\shell\FileeConvert" })
+                    foreach (string sub in new string[] { @"Software\Classes\*\shell\DroporaConvert", @"Software\Classes\Directory\shell\DroporaConvert" })
                     {
                         using (RegistryKey rk = Registry.CurrentUser.CreateSubKey(sub))
                         {
-                            rk.SetValue("", "Convert with Filee");
+                            rk.SetValue("", "Convert with Dropora");
                             rk.SetValue("Icon", "\"" + installedExe + "\",0");
                         }
                         using (RegistryKey rk = Registry.CurrentUser.CreateSubKey(sub + @"\command"))
                         {
                             rk.SetValue("", "\"" + installedExe + "\" \"%1\"");
                         }
+                    }
+                }
+
+                // Replace the entries written under the former names, Lepasin and Filee Classic.
+                foreach (string old in new string[] { @"Software\Classes\*\shell\LepasinConvert", @"Software\Classes\Directory\shell\LepasinConvert", @"Software\Classes\*\shell\FileeConvert", @"Software\Classes\Directory\shell\FileeConvert" })
+                {
+                    try { Registry.CurrentUser.DeleteSubKeyTree(old, false); } catch { }
+                }
+                using (RegistryKey rk = Registry.CurrentUser.OpenSubKey(Program.RunRegPath, true))
+                {
+                    if (rk != null)
+                    {
+                        rk.DeleteValue("Lepasin", false);
+                        rk.DeleteValue("FileeWin7Portable", false);
+                        rk.DeleteValue("Filee_Win7", false);
                     }
                 }
 
@@ -1130,7 +1145,6 @@ namespace FileeSetup
                         if (rk != null)
                         {
                             rk.DeleteValue(Program.RunValueName, false);
-                            rk.DeleteValue("Filee_Win7", false);
                         }
                     }
                 }
@@ -1169,16 +1183,16 @@ namespace FileeSetup
                 Report(15, "Memeriksa folder instalasi...");
                 string installDir = existingInstallDir;
                 if (string.IsNullOrEmpty(installDir))
-                    throw new InvalidOperationException("Lokasi instalasi Filee tidak ditemukan.");
+                    throw new InvalidOperationException("Lokasi instalasi Dropora tidak ditemukan.");
                 Program.RequireTargetClosed(installDir);
                 RemoveInstalledFiles(installDir);
 
                 Report(35, "Menghapus integrasi klik kanan Explorer & Startup...");
                 string[] keys = new string[] {
-                    @"Software\Classes\*\shell\FileeConvert\command",
-                    @"Software\Classes\*\shell\FileeConvert",
-                    @"Software\Classes\Directory\shell\FileeConvert\command",
-                    @"Software\Classes\Directory\shell\FileeConvert",
+                    @"Software\Classes\*\shell\DroporaConvert\command",
+                    @"Software\Classes\*\shell\DroporaConvert",
+                    @"Software\Classes\Directory\shell\DroporaConvert\command",
+                    @"Software\Classes\Directory\shell\DroporaConvert",
                     Program.UninstallKey
                 };
                 foreach (string k in keys)
@@ -1192,24 +1206,21 @@ namespace FileeSetup
                         if (rk != null)
                         {
                             rk.DeleteValue(Program.RunValueName, false);
-                            rk.DeleteValue("Filee_Win7", false);
                         }
                     }
                 }
                 catch { }
 
                 Report(55, "Menghapus pintasan Desktop & Start Menu...");
-                string desktopLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Filee.lnk");
+                string desktopLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Dropora.lnk");
                 try { if (File.Exists(desktopLnk)) File.Delete(desktopLnk); } catch { }
-                string desktopLnk2 = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Filee Classic.lnk");
-                try { if (File.Exists(desktopLnk2)) File.Delete(desktopLnk2); } catch { }
-                string startMenu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Filee");
+                string startMenu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Dropora");
                 DeleteKnownFiles(startMenu, Program.AppName + ".lnk", "Hapus " + Program.AppName + ".lnk");
 
                 if (deleteSettingsOnUninstall)
                 {
                     Report(75, "Menghapus pengaturan & riwayat pengguna...");
-                    string appDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Filee");
+                    string appDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dropora");
                     BackupUserSettings(appDataDir);
                 }
 
@@ -1236,7 +1247,7 @@ namespace FileeSetup
         {
             if (!Directory.Exists(directory) || Program.UsesReparseDirectory(directory)) return;
             string backup = directory + "_Backup_" + Guid.NewGuid().ToString("N");
-            string[] names = { "settings.json", "history.json", "filee.log", "filee.log.1", "filee.log.2", "filee.log.3" };
+            string[] names = { "settings.json", "history.json", "dropora.log", "dropora.log.1", "dropora.log.2", "dropora.log.3" };
             foreach (string name in names)
             {
                 string original = Path.Combine(directory, name);
@@ -1252,10 +1263,10 @@ namespace FileeSetup
         {
             string root = Path.GetFullPath(installDir);
             if (!File.Exists(Path.Combine(root, Program.ExeName)) || Program.UsesReparseDirectory(root))
-                throw new InvalidOperationException("Folder instalasi Filee tidak dapat diverifikasi.");
+                throw new InvalidOperationException("Folder instalasi Dropora tidak dapat diverifikasi.");
             string prefix = root.TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
             var files = new System.Collections.Generic.List<string>();
-            using (Stream stream = Program.GetEmbedded("Filee_Win7_Payload.zip"))
+            using (Stream stream = Program.GetEmbedded("Dropora_Payload.zip"))
             {
                 if (stream == null) throw new InvalidOperationException("Daftar file instalasi tidak tersedia.");
                 using (var archive = new ZipArchive(stream, ZipArchiveMode.Read))
@@ -1270,7 +1281,7 @@ namespace FileeSetup
                 if (!target.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException("Path paket tidak valid.");
                 string local = target.Substring(prefix.Length);
-                if (local.StartsWith("filee_data" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                if (local.StartsWith("dropora_data" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
                     || string.Equals(local, "portable.flag", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(target, Application.ExecutablePath, StringComparison.OrdinalIgnoreCase))
                     continue;

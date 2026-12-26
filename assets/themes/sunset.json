@@ -1,0 +1,103 @@
+{
+  "name": "Senja",
+  "label": {
+    "id": [
+      "Senja",
+      "Jingga hangat ke ungu"
+    ],
+    "en": [
+      "Senja",
+      "Warm orange to violet"
+    ]
+  },
+  "group": "nature",
+  "order": 42,
+  "dark": {
+    "page": "#1D1018",
+    "surface": "#2D1A26",
+    "surfaceAlt": "#3E2535",
+    "hover": "#4F3845",
+    "border": "#66415A",
+    "accent": "#FFA15C",
+    "text": "#FFF3EC",
+    "textSecondary": "#DBBBC4",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#643D34",
+    "accentFaint": "#462A2C",
+    "glass": {
+      "panel": "#382531",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#E0532E",
+          0.06,
+          0.04,
+          0.62,
+          0.49500000000000005
+        ],
+        [
+          "#8B2FA0",
+          0.96,
+          0.1,
+          0.56,
+          0.41400000000000003
+        ],
+        [
+          "#F2A03A",
+          0.74,
+          1.02,
+          0.6,
+          0.378
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#FFF2EA",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#FBE5D9",
+    "hover": "#E9D2C7",
+    "border": "#EBC5B1",
+    "accent": "#A83C0B",
+    "text": "#331711",
+    "textSecondary": "#704A3D",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#F2E2DA",
+    "accentFaint": "#FAF3F0",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#FFC29E",
+          0.06,
+          0.04,
+          0.62,
+          0.6050000000000001
+        ],
+        [
+          "#F2BDEB",
+          0.96,
+          0.1,
+          0.56,
+          0.5060000000000001
+        ],
+        [
+          "#FFE1A3",
+          0.74,
+          1.02,
+          0.6,
+          0.462
+        ]
+      ]
+    }
+  },
+  "motion": {
+    "effect": "rays",
+    "transition": "fade"
+  }
+}

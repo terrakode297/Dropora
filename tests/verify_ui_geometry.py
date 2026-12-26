@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Offscreen resize and clipping checks for Filee file-management dialogs."""
+"""Offscreen resize and clipping checks for Dropora file-management dialogs."""
 
 import os
 import sys

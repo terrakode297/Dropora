@@ -1,0 +1,103 @@
+{
+  "name": "Raksasa Hijau",
+  "label": {
+    "id": [
+      "Raksasa Hijau",
+      "Hijau kuat dan ungu"
+    ],
+    "en": [
+      "Raksasa Hijau",
+      "Power green and purple"
+    ]
+  },
+  "group": "hero",
+  "order": 23,
+  "dark": {
+    "page": "#0D1410",
+    "surface": "#18231B",
+    "surfaceAlt": "#233428",
+    "hover": "#36463A",
+    "border": "#3F5B47",
+    "accent": "#7EEA4B",
+    "text": "#F1FBEF",
+    "textSecondary": "#B2CBB2",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#335727",
+    "accentFaint": "#243B21",
+    "glass": {
+      "panel": "#242E26",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#2E8B1E",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#6A2FB5",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#14532D",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#EFF6EC",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#E4EFDF",
+    "hover": "#D1DCCC",
+    "border": "#BED2B7",
+    "accent": "#2F6F12",
+    "text": "#122010",
+    "textSecondary": "#48603F",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#E0E9DB",
+    "accentFaint": "#F3F6F1",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#BDEB9F",
+          0.06,
+          0.04,
+          0.62,
+          0.6050000000000001
+        ],
+        [
+          "#D6BDF5",
+          0.96,
+          0.1,
+          0.56,
+          0.5060000000000001
+        ],
+        [
+          "#A8E3B8",
+          0.74,
+          1.02,
+          0.6,
+          0.462
+        ]
+      ]
+    }
+  },
+  "motion": {
+    "effect": "pulse",
+    "transition": "zoom"
+  }
+}

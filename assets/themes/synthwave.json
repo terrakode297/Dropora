@@ -1,0 +1,103 @@
+{
+  "name": "Synthwave",
+  "label": {
+    "id": [
+      "Synthwave",
+      "Matahari senja 80-an"
+    ],
+    "en": [
+      "Synthwave",
+      "80s neon sunset"
+    ]
+  },
+  "group": "neon",
+  "order": 11,
+  "dark": {
+    "page": "#170B2E",
+    "surface": "#271548",
+    "surfaceAlt": "#371F61",
+    "hover": "#49326F",
+    "border": "#5C3A94",
+    "accent": "#FF6AD5",
+    "text": "#FCEFFF",
+    "textSecondary": "#CDB4E8",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#5F2B6D",
+    "accentFaint": "#411F59",
+    "glass": {
+      "panel": "#322151",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#FF4F9A",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#3E5BFF",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#FF9A3C",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#FBEFFA",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#F6E4F4",
+    "hover": "#E4D1E3",
+    "border": "#DDBFE0",
+    "accent": "#B0127B",
+    "text": "#2A1035",
+    "textSecondary": "#62436E",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#F3DBEB",
+    "accentFaint": "#FAF1F7",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#FFA3D4",
+          0.06,
+          0.04,
+          0.62,
+          0.66
+        ],
+        [
+          "#A9B6FF",
+          0.96,
+          0.1,
+          0.56,
+          0.552
+        ],
+        [
+          "#FFCF9E",
+          0.74,
+          1.02,
+          0.6,
+          0.504
+        ]
+      ]
+    }
+  },
+  "motion": {
+    "effect": "grid",
+    "transition": "wipe"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "name": "Gaya KDE Plasma",
+  "label": {
+    "id": [
+      "Gaya KDE Plasma",
+      "Breeze biru"
+    ],
+    "en": [
+      "Gaya KDE Plasma",
+      "Blue Breeze"
+    ]
+  },
+  "group": "system",
+  "order": 57,
+  "motion": {
+    "effect": "waves",
+    "transition": "fade"
+  },
+  "dark": {
+    "page": "#202326",
+    "surface": "#292C30",
+    "surfaceAlt": "#33373C",
+    "hover": "#45494D",
+    "border": "#4A5058",
+    "accent": "#3DAEE9",
+    "text": "#FCFCFC",
+    "textSecondary": "#B4BBC2",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#2E4E60",
+    "accentFaint": "#2B3C46"
+  },
+  "light": {
+    "page": "#EFF0F1",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#E3E5E7",
+    "hover": "#D2D4D6",
+    "border": "#C2C7CC",
+    "accent": "#1D6E9C",
+    "text": "#232629",
+    "textSecondary": "#566069",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#DDE9F0",
+    "accentFaint": "#F1F6F9"
+  }
+}

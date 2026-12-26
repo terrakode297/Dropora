@@ -26,16 +26,31 @@ from .win7_compat import (
     export_portable_reg_files,
     validate_and_sanitize_config,
     get_storage_status,
+    open_path,
     contrast_text,
     readable_color,
     APP_DIR,
     DATA_DIR,
 )
-from .converters import get_engine_status
+from .converters import get_engine_status, get_unique_output_path
+from .donut_menu import capsule_center, capsule_path, capsule_width
+from .donut_page import DonutPage
+from .donut_style import hub_color, hub_text, ink, look_of, paint_capsule, paint_rim, shape_of
+from .glass import AmbientWidget, install_ambient
+from .nav_bars import LAYOUTS, DockBar, TopBar, layout_of, layout_preview
+from .motion import ActionTile, NavPill, TransitionOverlay
+from .presets import PREFIX as PRESET_PREFIX
+from .queue_panel import QueuePage
+from .theme_tokens import GROUPS, build_app_stylesheet, list_themes, theme_preview
+from .widgets import SectionTabs, ElidedLabel, ThumbnailLoader, rounded_thumb
 from .icons import get_svg_icon, get_svg_pixmap
+from .logging_utils import get_logger
 from .i18n import tr
 from .i18n import ui_text
-from .update_checker import APP_VERSION, GITHUB_REPOSITORY, UpdateCheckWorker, compare_versions, is_valid_repository
+from . import engine_setup, features, system_check
+from .update_checker import APP_VERSION, GITHUB_REPOSITORY
+from .update_ui import UpdateManager
+from .about_page import AboutPage
 from .profiles import (
     ALL_PRESET_ACTIONS,
     preset_actions_for_language,
@@ -63,6 +78,11 @@ _ENGINE_NOTES = {
     "psd-tools (PSD/PSB)": "Adobe Photoshop PSD / PSB ke PNG/JPG/PDF",
     "PyQt5.QtSvg (Vektor SVG)": "Render SVG 4x Ultra Anti-Aliasing",
     "QtPrintSupport (Vector PDF)": "Ekspor SVG & Teks ke PDF Vektor",
+    "AI (Hapus Latar)": "Pisahkan objek dari latar foto, tanpa internet",
+    "Ghostscript (EPS dan PDF/A)": "EPS, PS, dan Illustrator lama ke PDF atau PNG. PDF ke EPS dan PDF/A",
+    "Pandoc (LaTeX, EPUB, ODT)": "Markdown, HTML, LaTeX, Word, ODT, dan EPUB saling diubah",
+    "ExifTool (Metadata)": "Lihat dan edit data tersembunyi di foto, PDF, dan video",
+    "OCR (Teks di Gambar)": "Baca teks Indonesia & Inggris dari foto dan scan, tanpa internet",
     "FFmpeg (Video/Audio)": "MP4, MKV, MOV, GIF, MP3, WAV, FLAC, Trim",
     "7-Zip (Arsip .7z)": "Buat & Ekstrak arsip .7z dan ekstrak .iso (bawaan / 7z.exe)",
     "WinRAR (Buat & Ekstrak RAR)": "Buat & Ekstrak arsip .rar via WinRAR",
@@ -70,7 +90,14 @@ _ENGINE_NOTES = {
     "LibreOffice (Office HQ)": "Opsional untuk konversi layout Office penuh (DOCX/XLSX/PPTX -> PDF)",
 }
 
+_ENGINE_KEYS = {
+    "FFmpeg (Video/Audio)": "ffmpeg", "Ghostscript (EPS dan PDF/A)": "ghostscript",
+    "Pandoc (LaTeX, EPUB, ODT)": "pandoc", "ExifTool (Metadata)": "exiftool",
+}
+
 _ENGINE_DISPLAY_EN = {
+    "AI (Hapus Latar)": "AI (Remove Background)",
+    "Ghostscript (EPS dan PDF/A)": "Ghostscript (EPS and PDF/A)",
     "Pillow (Gambar)": "Pillow (Images)",
     "PyMuPDF (PDF Lossless)": "PyMuPDF (Lossless PDF)",
     "pdf2docx (PDF -> Word HQ)": "pdf2docx (PDF -> Word HQ)",
@@ -78,6 +105,7 @@ _ENGINE_DISPLAY_EN = {
     "psd-tools (PSD/PSB)": "psd-tools (PSD/PSB)",
     "PyQt5.QtSvg (Vektor SVG)": "PyQt5.QtSvg (Vector SVG)",
     "QtPrintSupport (Vector PDF)": "QtPrintSupport (Vector PDF)",
+    "OCR (Teks di Gambar)": "OCR (Text in Images)",
     "FFmpeg (Video/Audio)": "FFmpeg (Video/Audio)",
     "7-Zip (Arsip .7z)": "7-Zip (.7z Archives)",
     "WinRAR (Buat & Ekstrak RAR)": "WinRAR (Create & Extract RAR)",
@@ -93,6 +121,11 @@ _ENGINE_NOTES_EN = {
     "psd-tools (PSD/PSB)": "Adobe Photoshop PSD / PSB to PNG/JPG/PDF",
     "PyQt5.QtSvg (Vektor SVG)": "4x Ultra Anti-Aliased SVG rasterization",
     "QtPrintSupport (Vector PDF)": "Direct SVG & Text export to crisp Vector PDF",
+    "AI (Hapus Latar)": "Separates the subject from the photo background, offline",
+    "Ghostscript (EPS dan PDF/A)": "EPS, PS and older Illustrator files to PDF or PNG. PDF to EPS and PDF/A",
+    "Pandoc (LaTeX, EPUB, ODT)": "Markdown, HTML, LaTeX, Word, ODT and EPUB into each other",
+    "ExifTool (Metadata)": "View and edit hidden data in photos, PDFs and videos",
+    "OCR (Teks di Gambar)": "Reads Indonesian & English text in photos and scans, offline",
     "FFmpeg (Video/Audio)": "MP4, MKV, MOV, GIF, MP3, WAV, FLAC, Clip Trim",
     "7-Zip (Arsip .7z)": "Create & extract .7z archives and extract .iso (built-in / 7z.exe)",
     "WinRAR (Buat & Ekstrak RAR)": "Create & extract .rar archives via WinRAR",
@@ -100,340 +133,8 @@ _ENGINE_NOTES_EN = {
     "LibreOffice (Office HQ)": "Optional full Office layout converter (DOCX/XLSX/PPTX -> PDF)",
 }
 
-_THEME_LABELS = {
-    "filee_soft.json": ("Filee Soft", "Palet lembut asli Filee", "Original Filee soft palette"),
-    "catppuccin.json": ("Catppuccin", "Pastel Mocha / Latte", "Mocha / Latte pastels"),
-    "nord.json": ("Nord", "Biru Arktik tenang", "Calm Arctic blue"),
-    "dracula.json": ("Dracula", "Gelap kontras tinggi", "High-contrast dark"),
-    "monokai.json": ("Monokai", "Klasik editor hangat", "Warm classic editor"),
-}
-
-
 def _contrast_text_for(hex_color):
     return contrast_text(hex_color)
-
-
-def build_app_stylesheet(pal, radius=14, scale_pct=100):
-    r_card = max(0, min(24, int(radius)))
-    r_btn = max(0, min(14, max(0, r_card - 5)))
-    r_drop = max(0, min(26, r_card + 6))
-    r_choice = max(0, min(18, max(0, r_card - 2)))
-    sc = max(80, min(130, int(scale_pct))) / 100.0
-    p = dict(pal)
-    p["onAccent"] = _contrast_text_for(p.get("accent", "#7F77DD"))
-    app = QtWidgets.QApplication.instance()
-    if app is not None:
-        app.setProperty("fileeActivePalette", p)
-    p["onAccentHover"] = _contrast_text_for(p.get("accentStrong", p.get("accent", "#7F77DD")))
-    p["accentText"] = readable_color(p["accentStrong"], p["accentSoft"])
-    p["r_card"] = r_card
-    p["r_btn"] = r_btn
-    p["r_drop"] = r_drop
-    p["r_choice"] = r_choice
-    p["fs_base"] = round(9.5 * sc, 1)
-    p["fs_muted"] = round(8.5 * sc, 1)
-    p["fs_title"] = round(17.0 * sc, 1)
-    p["fs_sec"] = round(11.0 * sc, 1)
-    return """
-    QMainWindow, QDialog, QWidget {{
-        background-color: {page};
-        color: {text};
-        font-family: 'Segoe UI';
-        font-size: {fs_base}pt;
-    }}
-    QLabel {{
-        background-color: transparent;
-        color: {text};
-    }}
-    QLabel#MutedText {{
-        color: {textSecondary};
-        font-size: {fs_muted}pt;
-    }}
-    QLabel#PageTitle {{
-        font-size: {fs_title}pt;
-        font-weight: bold;
-        color: {text};
-    }}
-    QLabel#SectionTitle {{
-        font-size: {fs_sec}pt;
-        font-weight: bold;
-        color: {text};
-    }}
-    QFrame#Sidebar {{
-        background-color: {surface};
-        border-right: 1px solid {border};
-    }}
-    QFrame#Sidebar QWidget {{
-        background-color: transparent;
-    }}
-    QFrame#Card, QFrame#ShortcutCard {{
-        background-color: {surface};
-        border: 1px solid {border};
-        border-radius: {r_card}px;
-    }}
-    QFrame#Card > QLabel, QFrame#ShortcutCard > QLabel {{
-        background-color: transparent;
-    }}
-    QFrame#ShortcutCard {{
-        background-color: {page};
-        border-radius: {r_choice}px;
-    }}
-    QLabel#ShortcutPill {{
-        color: {accentStrong};
-        font-weight: bold;
-        font-size: 8.5pt;
-    }}
-    QFrame#DropZone {{
-        background-color: {accentFaint};
-        border: 1.5px solid {accentSoft};
-        border-radius: {r_drop}px;
-    }}
-    QFrame#DropZone:hover {{
-        background-color: {accentSoft};
-        border-color: {accent};
-    }}
-    QPushButton#NavBtn {{
-        background-color: transparent;
-        color: {text};
-        border: none;
-        border-radius: {r_btn}px;
-        padding: 9px 12px;
-        text-align: left;
-        font-size: 9.5pt;
-        font-weight: 500;
-    }}
-    QPushButton#NavBtn:hover {{
-        background-color: {surfaceAlt};
-        color: {text};
-    }}
-    QPushButton#NavBtn[active="true"] {{
-        background-color: {accentSoft};
-        color: {text};
-        font-weight: bold;
-    }}
-    QPushButton#NavBtn[collapsed="true"] {{
-        padding: 9px 0px;
-        text-align: center;
-    }}
-    QPushButton {{
-        background-color: {surface};
-        color: {text};
-        border: 1px solid {border};
-        padding: 7px 14px;
-        border-radius: {r_btn}px;
-        font-weight: 500;
-        min-height: 20px;
-        outline: none;
-    }}
-    QPushButton[compact="true"] {{
-        padding: 3px 7px;
-    }}
-    QPushButton:focus {{
-        border-color: {accent};
-    }}
-    QPushButton:hover {{
-        background-color: {surfaceAlt};
-        border-color: {accent};
-    }}
-    QPushButton:pressed {{
-        background-color: {hover};
-    }}
-    QPushButton:checked {{
-        background-color: {accentSoft};
-        border-color: {accent};
-        color: {text};
-    }}
-    QPushButton:disabled {{
-        color: {textSecondary};
-        border-color: {border};
-    }}
-    QPushButton#PrimaryBtn, QFrame#Card QPushButton#PrimaryBtn {{
-        background-color: {accent};
-        color: {onAccent};
-        border: 1px solid {accent};
-        padding: 8px 18px;
-        border-radius: {r_btn}px;
-        font-weight: bold;
-    }}
-    QPushButton#PrimaryBtn:hover, QFrame#Card QPushButton#PrimaryBtn:hover {{
-        background-color: {accentStrong};
-        border-color: {accentStrong};
-        color: {onAccentHover};
-    }}
-    QPushButton#PrimaryBtn:disabled, QFrame#Card QPushButton#PrimaryBtn:disabled {{
-        background-color: {surfaceAlt};
-        border-color: {border};
-        color: {textSecondary};
-    }}
-    QPushButton#GhostDangerBtn {{
-        background-color: transparent;
-        color: {danger};
-        border: 1px solid transparent;
-        padding: 6px 10px;
-        border-radius: {r_btn}px;
-        font-weight: 600;
-    }}
-    QPushButton#GhostDangerBtn:hover {{
-        background-color: {surfaceAlt};
-        border-color: {danger};
-    }}
-    QPushButton#ChoiceCard, QFrame#Card QPushButton#ChoiceCard {{
-        background-color: {surface};
-        color: {text};
-        border: 1.5px solid {border};
-        border-radius: {r_choice}px;
-        padding: 12px 14px;
-        text-align: left;
-    }}
-    QPushButton#ChoiceCard:hover, QFrame#Card QPushButton#ChoiceCard:hover {{
-        background-color: {surfaceAlt};
-        border-color: {accent};
-    }}
-    QPushButton#ChoiceCard[selected="true"], QFrame#Card QPushButton#ChoiceCard[selected="true"] {{
-        background-color: {accentSoft};
-        border: 1.5px solid {accent};
-        color: {accentText};
-        font-weight: bold;
-    }}
-    QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QListWidget, QTableWidget {{
-        background-color: {surface};
-        color: {text};
-        border: 1px solid {border};
-        border-radius: 9px;
-        padding: 6px 10px;
-        selection-background-color: {accent};
-        selection-color: {onAccent};
-    }}
-    QTableWidget {{
-        alternate-background-color: {surfaceAlt};
-        gridline-color: {border};
-    }}
-    QTableWidget#BatchPreview {{
-        alternate-background-color: {surfaceAlt};
-    }}
-    QTableWidget#CompressionResults {{
-        selection-background-color: {accentSoft};
-        selection-color: {text};
-    }}
-    QHeaderView {{
-        background-color: {surfaceAlt};
-        color: {text};
-        border: none;
-    }}
-    QHeaderView::section {{
-        background-color: {surfaceAlt};
-        color: {text};
-        border: none;
-        border-right: 1px solid {border};
-        border-bottom: 1px solid {border};
-        padding: 7px 10px;
-        font-weight: bold;
-    }}
-    QTableCornerButton::section {{
-        background-color: {surfaceAlt};
-        border: 1px solid {border};
-    }}
-    QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus {{
-        border: 1.5px solid {accent};
-    }}
-    QComboBox QAbstractItemView {{
-        background-color: {surface};
-        color: {text};
-        border: 1px solid {border};
-        selection-background-color: {accentSoft};
-        selection-color: {accentText};
-        outline: 0;
-    }}
-    QCheckBox, QRadioButton {{
-        spacing: 8px;
-        color: {text};
-        background-color: transparent;
-    }}
-    QCheckBox::indicator {{
-        width: 17px;
-        height: 17px;
-        border-radius: 5px;
-        border: 1.5px solid {border};
-        background-color: {surface};
-    }}
-    QCheckBox::indicator:checked {{
-        background-color: {accent};
-        border-color: {accent};
-    }}
-    QToolTip {{
-        background-color: {surfaceAlt};
-        color: {text};
-        border: 1px solid {border};
-        padding: 4px 7px;
-    }}
-    QScrollArea {{
-        border: none;
-        background-color: transparent;
-    }}
-    QScrollBar:vertical {{
-        background: transparent;
-        width: 8px;
-        margin: 2px 1px 2px 1px;
-        border: none;
-    }}
-    QScrollBar::handle:vertical {{
-        background-color: {border};
-        border-radius: 3px;
-        min-height: 32px;
-    }}
-    QScrollBar::handle:vertical:hover {{
-        background-color: {accent};
-    }}
-    QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
-        height: 0px;
-        background: transparent;
-        border: none;
-    }}
-    QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
-        background: transparent;
-        border: none;
-    }}
-    QScrollBar:horizontal {{
-        background: transparent;
-        height: 8px;
-        margin: 1px 2px 1px 2px;
-        border: none;
-    }}
-    QScrollBar::handle:horizontal {{
-        background-color: {border};
-        border-radius: 3px;
-        min-width: 32px;
-    }}
-    QScrollBar::handle:horizontal:hover {{
-        background-color: {accent};
-    }}
-    QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{
-        width: 0px;
-        background: transparent;
-        border: none;
-    }}
-    QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
-        background: transparent;
-        border: none;
-    }}
-    QSlider::groove:horizontal {{
-        height: 4px;
-        background: {border};
-        border-radius: 2px;
-    }}
-    QSlider::sub-page:horizontal {{
-        background: {accent};
-        border-radius: 2px;
-    }}
-    QSlider::handle:horizontal {{
-        background: {accent};
-        border: none;
-        width: 16px;
-        height: 16px;
-        margin: -6px 0;
-        border-radius: 8px;
-    }}
-    """.format(**p)
 
 
 def _render_keycaps_into(layout, hotkey_str, pal, powertoys_blue=False):
@@ -683,7 +384,7 @@ class ActivationShortcutField(QtWidgets.QFrame):
 
 
 class _SmoothScrollArea(QtWidgets.QScrollArea):
-    """QScrollArea with silky 60fps eased wheel scrolling matching Filee's Avalonia ScrollViewer."""
+    """QScrollArea with silky 60fps eased wheel scrolling matching Dropora's Avalonia ScrollViewer."""
     def __init__(self, cfg_owner=None, parent=None):
         super(_SmoothScrollArea, self).__init__(parent)
         self._cfg_owner = cfg_owner
@@ -737,7 +438,7 @@ class _SmoothScrollArea(QtWidgets.QScrollArea):
 
 
 class ToggleSwitch(QtWidgets.QWidget):
-    """Pill toggle switch with animated knob + optional On/Off label matching original Filee."""
+    """Pill toggle switch with animated knob + optional On/Off label matching original Dropora."""
     toggled = pyqtSignal(bool)
 
     def __init__(self, checked=False, palette=None, parent=None, show_label=True):
@@ -748,6 +449,7 @@ class ToggleSwitch(QtWidgets.QWidget):
         self.palette = palette or {}
         self._anim = None
         self.setCursor(QtCore.Qt.PointingHandCursor)
+        self.setFocusPolicy(QtCore.Qt.TabFocus)
         self.setFixedSize(76 if self._show_label else 44, 24)
         self.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
 
@@ -785,6 +487,12 @@ class ToggleSwitch(QtWidgets.QWidget):
         self._pos = float(val)
         self.update()
 
+    def keyPressEvent(self, event):
+        if event.key() in (QtCore.Qt.Key_Space, QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
+            self.setChecked(not self._checked)
+        else:
+            super(ToggleSwitch, self).keyPressEvent(event)
+
     def mouseReleaseEvent(self, event):
         if event.button() == QtCore.Qt.LeftButton and self.rect().contains(event.pos()):
             self.setChecked(not self._checked)
@@ -796,6 +504,10 @@ class ToggleSwitch(QtWidgets.QWidget):
         tw, th = 40.0, 20.0
         ty = (self.height() - th) / 2.0
         track_rect = QtCore.QRectF(1.0, ty, tw, th)
+        if self.hasFocus():
+            p.setPen(QtGui.QPen(QtGui.QColor(self.palette.get("text", "#F1EFE8")), 1.6))
+            p.setBrush(QtCore.Qt.NoBrush)
+            p.drawRoundedRect(track_rect.adjusted(-0.2, -1.2, 1.6, 1.2), 11, 11)
 
         accent = QtGui.QColor(self.palette.get("accent", "#7F77DD"))
         text_col = QtGui.QColor(self.palette.get("text", "#F1EFE8"))
@@ -829,121 +541,8 @@ class ToggleSwitch(QtWidgets.QWidget):
         p.end()
 
 
-class _DonutPreviewCanvas(QtWidgets.QWidget):
-    """Interactive radial Donut wheel preview matching Filee's Donut toolbar center card."""
-    def __init__(self, palette=None, parent=None):
-        super(_DonutPreviewCanvas, self).__init__(parent)
-        self.palette = palette or {}
-        self._title = "Gambar"
-        self._slices = []
-        self._hovered = -1
-        self.setMinimumSize(230, 230)
-        self.setFixedHeight(236)
-        self.setMouseTracking(True)
-
-    def set_data(self, title, slices):
-        self._title = title
-        self._slices = list(slices)[:12]
-        self._hovered = -1
-        self.update()
-
-    def update_palette(self, pal):
-        self.palette = pal or {}
-        self.update()
-
-    def mouseMoveEvent(self, event):
-        cx, cy = self.width() / 2.0, self.height() / 2.0
-        r_out = min(self.width(), self.height()) / 2.0 - 8.0
-        r_in = r_out * 0.42
-        dx, dy = event.pos().x() - cx, event.pos().y() - cy
-        dist = math.hypot(dx, dy)
-        n = len(self._slices)
-        if n > 0 and r_in <= dist <= r_out:
-            ang = (math.degrees(math.atan2(dy, dx)) + 90.0) % 360.0
-            idx = int(ang // (360.0 / n)) % n
-        else:
-            idx = -1
-        if idx != self._hovered:
-            self._hovered = idx
-            self.update()
-
-    def leaveEvent(self, event):
-        if self._hovered != -1:
-            self._hovered = -1
-            self.update()
-
-    def paintEvent(self, event):
-        p = QtGui.QPainter(self)
-        p.setRenderHint(QtGui.QPainter.Antialiasing, True)
-        p.setRenderHint(QtGui.QPainter.TextAntialiasing, True)
-
-        cx, cy = self.width() / 2.0, self.height() / 2.0
-        r_out = min(self.width(), self.height()) / 2.0 - 8.0
-        r_in = r_out * 0.42
-
-        surf = QtGui.QColor(self.palette.get("surfaceAlt", "#31312E"))
-        hub_bg = QtGui.QColor(self.palette.get("surface", "#262624"))
-        border = QtGui.QColor(self.palette.get("border", "#454542"))
-        accent = QtGui.QColor(self.palette.get("accent", "#7F77DD"))
-        text_c = QtGui.QColor(self.palette.get("text", "#F1EFE8"))
-        muted_c = QtGui.QColor(self.palette.get("textSecondary", "#AEACA4"))
-
-        n = len(self._slices)
-        if n > 0:
-            span = 360.0 / n
-            gap = 2.6 if n <= 6 else 1.8
-            for i, sl in enumerate(self._slices):
-                start_clk = i * span + gap / 2.0
-                sweep_clk = span - gap
-                path = QtGui.QPainterPath()
-                ro = QtCore.QRectF(cx - r_out, cy - r_out, r_out * 2, r_out * 2)
-                ri = QtCore.QRectF(cx - r_in, cy - r_in, r_in * 2, r_in * 2)
-                sr = math.radians(start_clk - 90.0)
-                er = math.radians(start_clk + sweep_clk - 90.0)
-                path.moveTo(cx + r_in * math.cos(sr), cy + r_in * math.sin(sr))
-                path.lineTo(cx + r_out * math.cos(sr), cy + r_out * math.sin(sr))
-                path.arcTo(ro, 90.0 - start_clk, -sweep_clk)
-                path.lineTo(cx + r_in * math.cos(er), cy + r_in * math.sin(er))
-                path.arcTo(ri, 90.0 - (start_clk + sweep_clk), sweep_clk)
-                path.closeSubpath()
-
-                is_h = (i == self._hovered)
-                p.setPen(QtGui.QPen(accent if is_h else border, 1.4 if is_h else 1.0))
-                p.setBrush(accent if is_h else surf)
-                p.drawPath(path)
-
-                mid_rad = math.radians(start_clk + sweep_clk / 2.0 - 90.0)
-                mid_r = (r_out + r_in) / 2.0
-                tx = cx + mid_r * math.cos(mid_rad)
-                ty = cy + mid_r * math.sin(mid_rad)
-
-                lbl = str(sl.get("label", ""))
-                if len(lbl) > 11:
-                    lbl = lbl[:10] + "…"
-                p.setPen(QtGui.QColor(self.palette.get("onAccent", "#FFFFFF")) if is_h else text_c)
-                p.setFont(QtGui.QFont("Segoe UI", 8 if n <= 7 else 7, QtGui.QFont.Bold))
-                p.drawText(QtCore.QRectF(tx - 34, ty - 11, 68, 22), Qt.AlignCenter, lbl)
-        else:
-            p.setPen(QtGui.QPen(border, 1.2))
-            p.setBrush(surf)
-            p.drawEllipse(QtCore.QPointF(cx, cy), r_out, r_out)
-
-        # Center hub
-        p.setPen(QtGui.QPen(border, 1.2))
-        p.setBrush(hub_bg)
-        p.drawEllipse(QtCore.QPointF(cx, cy), r_in - 2.0, r_in - 2.0)
-
-        p.setPen(text_c)
-        p.setFont(QtGui.QFont("Segoe UI", 9, QtGui.QFont.Bold))
-        p.drawText(QtCore.QRectF(cx - r_in + 4, cy - 16, (r_in - 4) * 2, 18), Qt.AlignCenter, self._title)
-        p.setPen(muted_c)
-        p.setFont(QtGui.QFont("Segoe UI", 8))
-        p.drawText(QtCore.QRectF(cx - r_in + 4, cy + 2, (r_in - 4) * 2, 16), Qt.AlignCenter, "{0} / 12".format(n))
-        p.end()
-
-
 class _ThemeDonutPreviewCard(QtWidgets.QWidget):
-    """Live animated gradient backdrop + interactive Donut preview matching Filee's ThemePage."""
+    """Live animated gradient backdrop + interactive Donut preview matching Dropora's ThemePage."""
     def __init__(self, palette=None, opacity_pct=95, parent=None):
         super(_ThemeDonutPreviewCard, self).__init__(parent)
         self.palette = palette or {}
@@ -1041,10 +640,7 @@ class _ThemeDonutPreviewCard(QtWidgets.QWidget):
 
         accent = QtGui.QColor(self.palette.get("accent", "#7F77DD"))
         accent_s = QtGui.QColor(self.palette.get("accentStrong", "#6A60D4"))
-        surf = QtGui.QColor(self.palette.get("surface", "#262624"))
         border = QtGui.QColor(self.palette.get("border", "#454542"))
-        text_c = QtGui.QColor(self.palette.get("text", "#F1EFE8"))
-        on_acc = QtGui.QColor(self.palette.get("onAccent", "#FFFFFF"))
 
         # Soft animated gradient rounded backdrop
         bg_rect = QtCore.QRectF(0, 0, self.width(), self.height())
@@ -1066,11 +662,8 @@ class _ThemeDonutPreviewCard(QtWidgets.QWidget):
         r_in = r_out * 0.42
         slices = self._slices
         n = len(slices)
-        span = 360.0 / n
-        gap = 3.0
         alpha_val = int(round(255 * self.opacity_pct / 100.0))
-        slice_fill = QtGui.QColor(surf)
-        slice_fill.setAlpha(alpha_val)
+        gap, corner = (size * 0.67 for size in shape_of(look_of(self.palette), n))
 
         # Determine active highlighted slice (mouse hover overrides gentle auto-spotlight)
         if self._hover_idx >= 0:
@@ -1087,49 +680,34 @@ class _ThemeDonutPreviewCard(QtWidgets.QWidget):
         for i, lbl in enumerate(slices):
             is_hi = (i == active_idx and active_strength > 0.05)
             pop = 4.5 * active_strength if is_hi else 0.0
-            start_clk = i * span + gap / 2.0
-            sweep_clk = span - gap
-            mid_rad = math.radians(start_clk + sweep_clk / 2.0 - 90.0)
+            mid_rad = math.radians((i + 0.5) * 360.0 / n - 90.0)
             ox = cx + pop * math.cos(mid_rad)
             oy = cy + pop * math.sin(mid_rad)
 
-            path = QtGui.QPainterPath()
-            ro = QtCore.QRectF(ox - r_out, oy - r_out, r_out * 2, r_out * 2)
-            ri = QtCore.QRectF(ox - r_in, oy - r_in, r_in * 2, r_in * 2)
-            sr = math.radians(start_clk - 90.0)
-            er = math.radians(start_clk + sweep_clk - 90.0)
-            path.moveTo(ox + r_in * math.cos(sr), oy + r_in * math.sin(sr))
-            path.lineTo(ox + r_out * math.cos(sr), oy + r_out * math.sin(sr))
-            path.arcTo(ro, 90.0 - start_clk, -sweep_clk)
-            path.lineTo(ox + r_in * math.cos(er), oy + r_in * math.sin(er))
-            path.arcTo(ri, 90.0 - (start_clk + sweep_clk), sweep_clk)
-            path.closeSubpath()
+            path = capsule_path(n, i, r_in + 3.0, r_out, gap, corner).translated(ox, oy)
+            fills = paint_capsule(p, path, self.palette, 0.72 * active_strength if is_hi else 0.0, alpha_val)
 
-            if is_hi:
-                hi_fill = QtGui.QColor(
-                    int(surf.red() + (accent.red() - surf.red()) * 0.72 * active_strength),
-                    int(surf.green() + (accent.green() - surf.green()) * 0.72 * active_strength),
-                    int(surf.blue() + (accent.blue() - surf.blue()) * 0.72 * active_strength),
-                    min(255, alpha_val + 25),
-                )
-                p.setPen(QtGui.QPen(accent.lighter(120), 1.4))
-                p.setBrush(hi_fill)
-            else:
-                p.setPen(QtGui.QPen(border, 1.0))
-                p.setBrush(slice_fill)
-            p.drawPath(path)
-
-            mid_r = (r_out + r_in) / 2.0
-            tx = ox + mid_r * math.cos(mid_rad)
-            ty = oy + mid_r * math.sin(mid_rad)
-            p.setPen(on_acc if (is_hi and active_strength > 0.45) else text_c)
+            dx, dy = capsule_center(n, i, r_in + 3.0, r_out)
+            tx, ty = ox + dx, oy + dy
+            p.setPen(ink(self.palette["text"], *fills))
             p.setFont(QtGui.QFont("Segoe UI", 8, QtGui.QFont.Bold))
-            p.drawText(QtCore.QRectF(tx - 28, ty - 10, 56, 20), Qt.AlignCenter, lbl)
+            room = capsule_width(n, i, r_in + 3.0, r_out, -6.0, 12.0, gap, corner)
+            font = p.font()
+            while p.fontMetrics().horizontalAdvance(lbl) > room and font.pointSize() > 6:
+                font.setPointSize(font.pointSize() - 1)
+                p.setFont(font)
+            p.drawText(QtCore.QRectF(tx - 40, ty - 10, 80, 20), Qt.AlignCenter,
+                       p.fontMetrics().elidedText(lbl, Qt.ElideRight, room))
 
         # Center hub + animated progress ring arc
         p.setPen(QtGui.QPen(border, 1.2))
-        p.setBrush(slice_fill)
+        hub = hub_color(self.palette)
+        p.setBrush(QtGui.QColor(hub))
         p.drawEllipse(QtCore.QPointF(cx, cy), r_in - 2.5, r_in - 2.5)
+        paint_rim(p, QtCore.QPointF(cx, cy), r_in - 4.0, r_out + 4.0, self.palette)
+        text_c = QtGui.QColor(hub_text(self.palette))
+        if look_of(self.palette).hub == "accent":
+            accent = text_c
 
         if self._pulse_ticks > 0:
             prog = 1.0 - (self._pulse_ticks / 26.0)
@@ -1266,6 +844,7 @@ class _ProgressRingPreviewCard(QtWidgets.QWidget):
 
 class _DropZoneWidget(QtWidgets.QFrame):
     files_dropped = pyqtSignal(list)
+    link_dropped = pyqtSignal()
     clicked = pyqtSignal()
 
     def __init__(self, palette, lang="id", parent=None):
@@ -1273,55 +852,111 @@ class _DropZoneWidget(QtWidgets.QFrame):
         self.palette = palette
         self.setObjectName("DropZone")
         self.setAcceptDrops(True)
-        self.setMinimumHeight(215)
+        self.setMinimumHeight(136)
+        self.setMaximumHeight(200)
         self.setCursor(Qt.PointingHandCursor)
+        self.setFocusPolicy(Qt.TabFocus)
+        self.setAccessibleName(tr("home_drop_title", lang))
 
         lay = QtWidgets.QVBoxLayout(self)
         lay.setAlignment(Qt.AlignCenter)
-        lay.setSpacing(10)
+        lay.setContentsMargins(12, 8, 12, 8)
+        lay.setSpacing(4)
 
         self.badge = QtWidgets.QLabel()
-        self.badge.setFixedSize(62, 62)
+        self.badge.setFixedSize(48, 48)
         self.badge.setAlignment(Qt.AlignCenter)
         lay.addWidget(self.badge, 0, Qt.AlignCenter)
 
         t = QtWidgets.QLabel(tr("home_drop_title", lang))
         t.setAlignment(Qt.AlignCenter)
-        t.setFont(QFont("Segoe UI", 12, QFont.Bold))
-        s = QtWidgets.QLabel(tr("home_drop_sub", lang))
-        s.setObjectName("MutedText")
-        s.setWordWrap(True)
-        s.setMaximumWidth(460)
-        s.setAlignment(Qt.AlignCenter)
+        t.setObjectName("SectionTitle")
         lay.addWidget(t)
-        lay.addWidget(s)
+        for key in ("home_drop_sub", "home_paste"):
+            s = QtWidgets.QLabel(tr(key, lang))
+            s.setObjectName("MutedText")
+            s.setWordWrap(True)
+            s.ensurePolished()
+            s.setMinimumWidth(min(430, s.fontMetrics().horizontalAdvance(s.text()) + 12))
+            s.setMaximumWidth(520)
+            s.setAlignment(Qt.AlignCenter)
+            lay.addWidget(s, 0, Qt.AlignCenter)
         self.update_palette(palette)
+
+    def set_short(self, short):
+        """Without the badge, for a low window."""
+        self.badge.setVisible(not short)
+        self.setMinimumHeight(84 if short else 136)
 
     def update_palette(self, pal):
         self.palette = pal
         self.badge.setStyleSheet(
-            "background-color: {accentSoft}; border-radius: 31px;".format(**pal)
+            "background-color: {accentSoft}; border-radius: 24px;".format(**pal)
         )
-        self.badge.setPixmap(get_svg_pixmap("upload", pal.get("accentStrong", pal["accent"]), 28))
+        self.badge.setPixmap(get_svg_pixmap("upload", pal.get("accentStrong", pal["accent"]), 24))
 
-    def mousePressEvent(self, event):
-        if event.button() == Qt.LeftButton:
+    def _set_drag_active(self, active):
+        self.setProperty("dragActive", "true" if active else "false")
+        self.style().unpolish(self)
+        self.style().polish(self)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.LeftButton and self.rect().contains(event.pos()):
             self.clicked.emit()
-        super(_DropZoneWidget, self).mousePressEvent(event)
+        super(_DropZoneWidget, self).mouseReleaseEvent(event)
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter):
+            self.clicked.emit()
+        else:
+            super(_DropZoneWidget, self).keyPressEvent(event)
 
     def dragEnterEvent(self, event):
-        if event.mimeData().hasUrls():
-            event.acceptProposedAction()
+        mime = event.mimeData()
+        if mime.hasUrls() or mime.hasImage():
+            self._set_drag_active(True)
+            event.setDropAction(Qt.CopyAction)
+            event.accept()
+
+    def dragLeaveEvent(self, event):
+        self._set_drag_active(False)
 
     def dropEvent(self, event):
-        paths = [
-            u.toLocalFile()
-            for u in event.mimeData().urls()
-            if u.isLocalFile() and os.path.exists(u.toLocalFile())
-        ]
+        self._set_drag_active(False)
+        self.take_mime(event.mimeData())
+        event.setDropAction(Qt.CopyAction)
+        event.accept()
+
+    def take_mime(self, mime):
+        """Accept local files, or picture data dragged/copied from a browser."""
+        paths = [u.toLocalFile() for u in mime.urls() if u.isLocalFile() and os.path.exists(u.toLocalFile())]
+        if not paths and mime.hasImage():
+            saved = self._save_image(mime.imageData())
+            paths = [saved] if saved else []
         if paths:
             self.files_dropped.emit(paths)
-        event.acceptProposedAction()
+            return True
+        if mime.hasUrls():
+            self.link_dropped.emit()
+        return False
+
+    @staticmethod
+    def _save_image(data):
+        image = data if isinstance(data, QtGui.QImage) else QtGui.QImage(data)
+        if image.isNull():
+            return ""
+        base = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.PicturesLocation)
+        folder = os.path.join(base or os.path.expanduser("~"), "Dropora")
+        try:
+            os.makedirs(folder, exist_ok=True)
+        except OSError:
+            return ""
+        stem = QtCore.QDateTime.currentDateTime().toString("'Gambar'_yyyy-MM-dd_HH-mm-ss")
+        path = get_unique_output_path(folder, stem, ".png")
+        return path if image.save(path, "PNG") else ""
+
+
+WATCH_ACTIONS = ("img_png", "img_jpg", "img_pdf", "pdf_to_png", "office_pdf", "media_mp4", "media_mp3")
 
 
 class MainDashboardWindow(QtWidgets.QMainWindow):
@@ -1329,6 +964,12 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
     settings_saved = pyqtSignal(dict)
     browse_requested = pyqtSignal()
     history_cleared = pyqtSignal()
+    preset_requested = pyqtSignal(list, str)
+    quick_action_requested = pyqtSignal(str, list)   # action id, files ([] = ask)
+    cancel_job_requested = pyqtSignal()
+    move_job_requested = pyqtSignal(int, int)
+    remove_job_requested = pyqtSignal(int)
+    clear_jobs_requested = pyqtSignal()
 
     def __init__(self, cfg, history, palette, parent=None):
         super(MainDashboardWindow, self).__init__(parent)
@@ -1351,17 +992,33 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         self._ui_scale = int(self.cfg.get("ui_scale", 100))
         self._nav_anim_group = None
         self._page_fade_anim = None
+        self._syncing_widgets = False
+        self._action_tiles = []
+        self._tab_pages = []
+        self._tinted_icons = []
+        self._layout_cards = {}
+        self._layout_choice = "auto"
+        self._engine_rows = []
+        self._preview_todo = []
+        self._preview_timer = QtCore.QTimer(self)
+        self._preview_timer.timeout.connect(self._draw_next_previews)
+        self._last_autostart = None
+        self._thumb_labels = {}
+        self._thumbs = ThumbnailLoader(parent=self)
+        self._thumbs.ready.connect(self._on_thumb_ready)
 
-        self.setWindowTitle("Filee Classic")
+        self.setWindowTitle("Dropora")
         icon_p = get_resource_path(os.path.join("assets", "filee.ico"))
         if os.path.exists(icon_p):
             self.setWindowIcon(QIcon(icon_p))
         self.resize(1040, 720)
         self.setMinimumSize(800, 560)
 
-        central = QtWidgets.QWidget()
-        root_lay = QtWidgets.QHBoxLayout(central)
-        root_lay.setContentsMargins(0, 0, 0, 0)
+        central = self._ambient = AmbientWidget()
+        frame_lay = QtWidgets.QVBoxLayout(central)
+        frame_lay.setContentsMargins(0, 0, 0, 0)
+        frame_lay.setSpacing(0)
+        root_lay = QtWidgets.QHBoxLayout()
         root_lay.setSpacing(0)
 
         # --- LEFT COLLAPSIBLE FLUENT NAVIGATION RAIL (MainWindow.axaml) ---
@@ -1386,7 +1043,7 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         title_col = QtWidgets.QVBoxLayout(self.title_box)
         title_col.setContentsMargins(0, 0, 0, 0)
         title_col.setSpacing(0)
-        lbl_app = QtWidgets.QLabel("Filee Classic")
+        lbl_app = QtWidgets.QLabel("Dropora")
         lbl_app.setFont(QFont("Segoe UI", 13, QFont.Bold))
         lbl_ver = QtWidgets.QLabel(tr("tagline", self._lang))
         lbl_ver.setObjectName("MutedText")
@@ -1398,13 +1055,15 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         slay.addSpacing(14)
 
         self._nav_btns = []
+        self._nav_captions = []
         self._nav_items = [
             (tr("nav_home", self._lang), 0, "home"),
-            (tr("nav_general", self._lang), 1, "settings"),
-            (tr("nav_triggers", self._lang), 2, "keyboard"),
-            (tr("nav_toolbar", self._lang), 3, "donut"),
+            (tr("nav_queue", self._lang), 8, "queue"),
             (tr("nav_watch", self._lang), 4, "folder"),
+            (tr("nav_toolbar", self._lang), 3, "donut"),
+            (tr("nav_triggers", self._lang), 2, "keyboard"),
             (tr("nav_theme", self._lang), 5, "palette"),
+            (tr("nav_general", self._lang), 1, "settings"),
             (tr("nav_engines", self._lang), 6, "cpu"),
             (tr("nav_about", self._lang), 7, "info"),
         ]
@@ -1414,10 +1073,17 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             b.setToolTip(label)
             b.setAutoDefault(False)
             b.setDefault(False)
-            b.setFocusPolicy(Qt.NoFocus)
+            b.setFocusPolicy(Qt.TabFocus)
+            b.setAccessibleName(label)
             b.setIconSize(QtCore.QSize(17, 17))
             b.setCursor(Qt.PointingHandCursor)
             b.clicked.connect(lambda _chk=False, i=idx: self._switch_page(i))
+            if idx in (0, 3, 1):
+                caption = QtWidgets.QLabel(tr({0: "nav_g_work", 3: "nav_g_menu", 1: "nav_g_app"}[idx], self._lang))
+                caption.setObjectName("NavCaption")
+                caption.setAccessibleName(caption.text())
+                slay.addWidget(caption)
+                self._nav_captions.append(caption)
             slay.addWidget(b)
             self._nav_btns.append(b)
 
@@ -1426,13 +1092,38 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         self.btn_nav_toggle = QtWidgets.QPushButton("")
         self.btn_nav_toggle.setObjectName("NavBtn")
         self.btn_nav_toggle.setToolTip(tr("collapse_tip", self._lang))
+        self.btn_nav_toggle.setAccessibleName(tr("collapse_tip", self._lang))
         self.btn_nav_toggle.setFixedSize(36, 36)
         self.btn_nav_toggle.setAutoDefault(False)
-        self.btn_nav_toggle.setFocusPolicy(Qt.NoFocus)
+        self.btn_nav_toggle.setFocusPolicy(Qt.TabFocus)
         self.btn_nav_toggle.setIconSize(QtCore.QSize(18, 18))
         self.btn_nav_toggle.setCursor(Qt.PointingHandCursor)
         self.btn_nav_toggle.clicked.connect(self._toggle_nav)
         slay.addWidget(self.btn_nav_toggle, 0, Qt.AlignLeft)
+
+        self.btn_nav_update = QtWidgets.QPushButton()
+        self.btn_nav_update.setObjectName("PrimaryBtn")
+        self.btn_nav_update.setCursor(Qt.PointingHandCursor)
+        self.btn_nav_update.clicked.connect(lambda: self.updates.show_card())
+        self.btn_nav_update.hide()
+        slay.addWidget(self.btn_nav_update)
+        self._nav_footer = QtWidgets.QWidget()
+        foot = QtWidgets.QHBoxLayout(self._nav_footer)
+        foot.setContentsMargins(4, 0, 0, 0)
+        foot.setSpacing(8)
+        version = QtWidgets.QLabel(tr("nav_version", self._lang).format(APP_VERSION))
+        version.setObjectName("MutedText")
+        foot.addWidget(version)
+        foot.addStretch()
+        self.btn_github = QtWidgets.QPushButton(" " + tr("nav_github", self._lang))
+        self.btn_github.setProperty("compact", True)
+        self.btn_github.setCursor(Qt.PointingHandCursor)
+        self.btn_github.setToolTip("https://github.com/" + GITHUB_REPOSITORY)
+        self.btn_github.clicked.connect(
+            lambda: QtGui.QDesktopServices.openUrl(QtCore.QUrl("https://github.com/" + GITHUB_REPOSITORY)))
+        foot.addWidget(self.btn_github)
+        slay.addWidget(self._nav_footer)
+        self._nav_pill = NavPill(self.sidebar)
 
         root_lay.addWidget(self.sidebar)
 
@@ -1448,8 +1139,8 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             warn_banner = QtWidgets.QFrame()
             warn_banner.setObjectName("StorageWarnBanner")
             warn_banner.setStyleSheet(
-                "QFrame#StorageWarnBanner { background-color: rgba(231, 76, 60, 0.16); "
-                "border: 1px solid #E74C3C; border-radius: 10px; }"
+                "QFrame#StorageWarnBanner {{ background-color: {surface}; "
+                "border: 1.5px solid {danger}; border-radius: 10px; }}".format(**self.palette)
             )
             wbl = QtWidgets.QHBoxLayout(warn_banner)
             wbl.setContentsMargins(14, 10, 14, 10)
@@ -1464,12 +1155,27 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         self.stack = QtWidgets.QStackedWidget()
         rlay.addWidget(self.stack, 1)
         root_lay.addWidget(right_wrap, 1)
+        self._page_margins = rlay
+        self.nav_top = TopBar(self._nav_items, self.palette)
+        self.nav_dock = DockBar(self._nav_items, self.palette)
+        for bar in (self.nav_top, self.nav_dock):
+            bar.chosen.connect(self._switch_page)
+            bar.update_button.setCursor(Qt.PointingHandCursor)
+            bar.update_button.clicked.connect(lambda: self.updates.show_card())
+        frame_lay.addWidget(self.nav_top)
+        frame_lay.addLayout(root_lay, 1)
+        frame_lay.addWidget(self.nav_dock)
         self.setCentralWidget(central)
+        # Start without a focused control, so no focus ring shows before Tab is used.
+        central.setFocusPolicy(Qt.ClickFocus)
+        central.setFocus()
 
         # Hidden backward-compatible table kept synced for tests/audits
         self.tbl_eng = QtWidgets.QTableWidget(0, 3)
         self.tbl_eng.setVisible(False)
 
+        self._page_overlay = TransitionOverlay(central, central.paint_backdrop)
+        self._theme_overlay = TransitionOverlay(central)
         self._build_home_tab()       # 0
         self._build_general_page()   # 1
         self._build_triggers_page()  # 2
@@ -1478,6 +1184,8 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         self._build_theme_page()     # 5
         self._build_engines_tab()    # 6
         self._build_about_page()     # 7
+        self._build_queue_page()     # 8
+        self.stack.installEventFilter(self)
 
         # Subtle floating micro-notification pill when settings are saved/changed
         self._saved_pill = QtWidgets.QFrame(self)
@@ -1512,7 +1220,12 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         self._hold_timer.setInterval(120)
         self._hold_timer.timeout.connect(lambda: self._save_settings(silent=True))
 
+        self._updates = None
         self._engines_loaded = False
+        self._engine_bar = self._engine_label = None
+        self._engine_bar = self._engine_label = None
+        engine_setup.manager().changed.connect(self.refresh_engines)
+        engine_setup.manager().progressed.connect(self._show_engine_progress)
         self._initializing = True
         self._update_shortcut_pill()
         self._switch_page(0)
@@ -1521,6 +1234,7 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         self._engines_loaded = True
         if bool(self.cfg.get("nav_collapsed", False)):
             self._apply_nav_collapsed_state(True, animate=False)
+        self._apply_layout(self.cfg.get("layout", "auto"))
         self._initializing = False
 
     def _style_saved_pill(self):
@@ -1564,6 +1278,24 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         super(MainDashboardWindow, self).resizeEvent(event)
         self._position_saved_pill()
 
+    def eventFilter(self, watched, event):
+        # The stack's own resize carries its final width; the window's comes too early.
+        if watched is self.stack and event.type() == QtCore.QEvent.Resize:
+            self._reflow_theme_page()
+            short = self.stack.height() < 480
+            self.drop_zone.set_short(short)
+            for tile in self._action_tiles:
+                tile.set_short(short)
+            wide = self.stack.width() >= 680
+            for row in self._engine_rows:
+                row.setDirection(self._engine_direction())
+            self._layout_row.setDirection(QtWidgets.QBoxLayout.LeftToRight if self.stack.width() >= 700
+                                          else QtWidgets.QBoxLayout.TopToBottom)
+            for columns in (self._trigger_columns, self._donut_look_columns, self._accent_columns):
+                columns.setDirection(QtWidgets.QBoxLayout.LeftToRight if wide else QtWidgets.QBoxLayout.TopToBottom)
+            self._layout_tiles(6 if self.stack.width() >= 1200 else 3)
+        return super(MainDashboardWindow, self).eventFilter(watched, event)
+
     def _apply_nav_collapsed_state(self, collapsed, animate=True):
         self._nav_collapsed = bool(collapsed)
         target_w = 64 if self._nav_collapsed else 230
@@ -1572,6 +1304,11 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         else:
             self._sidebar_lay.setContentsMargins(14, 18, 14, 14)
         self.title_box.setVisible(not self._nav_collapsed)
+        for caption in self._nav_captions:
+            caption.setText("" if self._nav_collapsed else caption.accessibleName())
+        self._nav_footer.setVisible(not self._nav_collapsed)
+        self.btn_nav_update.setVisible(not self._nav_collapsed and self._updates is not None
+                                       and self._updates.release is not None)
         for btn, (label, _idx, _ic) in zip(self._nav_btns, self._nav_items):
             btn.setText("" if self._nav_collapsed else ("  " + label))
             btn.setProperty("collapsed", "true" if self._nav_collapsed else "false")
@@ -1605,21 +1342,61 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         self._nav_anim_group = grp
         grp.start()
 
+    def _apply_layout(self, name):
+        """Move the main menu: sidebar, dock or top bar. "auto" is what suits the theme."""
+        self._layout_choice = name if name in LAYOUTS else "auto"
+        name = self._layout_choice if self._layout_choice in LAYOUTS else layout_of(self.palette)
+        self.chk_layout_auto.blockSignals(True)
+        self.chk_layout_auto.setChecked(self._layout_choice == "auto")
+        self.chk_layout_auto.blockSignals(False)
+        self.chk_layout_auto.update()
+        self.sidebar.setVisible(name == "side")
+        self.nav_top.setVisible(name == "top")
+        self.nav_dock.setVisible(name == "dock")
+        self._page_margins.setContentsMargins(28, 22, 28, 4 if name == "dock" else 22)
+        for key, card in self._layout_cards.items():
+            card.setProperty("selected", "true" if key == name else "false")
+            card.style().unpolish(card)
+            card.style().polish(card)
+        if name == "side":
+            for button, (_label, page, _icon) in zip(self._nav_btns, self._nav_items):
+                if page == self.stack.currentIndex():
+                    QtCore.QTimer.singleShot(0, lambda b=button: self._nav_pill.move_to(b, False))
+
+    def _select_layout(self, name):
+        self._apply_layout(name)
+        self._save_settings(silent=True)
+
     def _toggle_nav(self):
         self._apply_nav_collapsed_state(not self._nav_collapsed, animate=True)
         self.cfg["nav_collapsed"] = self._nav_collapsed
         self._save_settings(silent=True)
 
+    def _motion_allowed(self):
+        return not (self.cfg.get("reduce_animations", False) or self.cfg.get("performance_mode", False))
+
     def _switch_page(self, idx):
+        animate = self.isVisible() and self._motion_allowed() and idx != self.stack.currentIndex()
+        if animate:
+            self._page_overlay.hide()
+            old = self.stack.grab()
         self.stack.setCurrentIndex(idx)
-        for i, btn in enumerate(self._nav_btns):
-            active = (i == idx)
+        if animate:
+            self._page_overlay.play(
+                old, self.stack.grab(), QtCore.QRect(self.stack.mapTo(self._ambient, QtCore.QPoint(0, 0)), self.stack.size()),
+                self.palette["motion"]["transition"])
+        for btn, (_label, page, icon_name) in zip(self._nav_btns, self._nav_items):
+            active = page == idx
             btn.setProperty("active", "true" if active else "false")
-            col = self.palette.get("accent", "#7F77DD") if active else self.palette.get("text", "#F1EFE8")
-            if i < len(self._nav_items):
-                btn.setIcon(get_svg_icon(self._nav_items[i][2], col, 17))
+            btn.setIcon(get_svg_icon(icon_name, self._nav_icon_color(active), 17))
             btn.style().unpolish(btn)
             btn.style().polish(btn)
+            if active:
+                self._nav_pill.move_to(btn, self._motion_allowed())
+        for bar in (self.nav_top, self.nav_dock):
+            bar.set_current(idx)
+        if idx == 5 and self._preview_todo:
+            self._preview_timer.start(0)
         if idx == 3 and getattr(self, "_toolbar_dirty", False):
             self._toolbar_dirty = False
             if hasattr(self, "_refresh_toolbar_page"):
@@ -1628,6 +1405,9 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             self.refresh_engines()
             self._engines_loaded = True
         self._position_saved_pill()
+
+    def _nav_icon_color(self, active):
+        return readable_color(self.palette["accentStrong"], self.palette["accentSoft"]) if active else self.palette["text"]
 
     def _update_shortcut_pill(self):
         pass
@@ -1642,6 +1422,13 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             radius=int(self.cfg.get("corner_radius", 14)),
             scale_pct=int(self.cfg.get("ui_scale", 100)),
         )
+        crossfade = self.isVisible() and self._motion_allowed()
+        before = self._ambient.grab() if crossfade else None
+        radius = int(self.cfg.get("corner_radius", 14))
+        self._ambient.set_theme(pal, self._motion_allowed() and self.cfg.get("ambient_motion", True))
+        self._nav_pill.set_look(pal, max(0, min(14, radius - 5)))
+        for tile in self._action_tiles:
+            tile.set_look(pal, max(0, min(14, radius - 2)), self._motion_allowed())
         self.setUpdatesEnabled(False)
         try:
             app = QtWidgets.QApplication.instance()
@@ -1650,27 +1437,30 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             else:
                 self.setStyleSheet(qss)
             cur = self.stack.currentIndex()
-            for i, btn in enumerate(self._nav_btns):
-                col = pal.get("accent", "#7F77DD") if i == cur else pal.get("text", "#F1EFE8")
-                btn.setIcon(get_svg_icon(self._nav_items[i][2], col, 17))
+            for btn, (_label, page, icon_name) in zip(self._nav_btns, self._nav_items):
+                btn.setIcon(get_svg_icon(icon_name, self._nav_icon_color(page == cur), 17))
             self.btn_nav_toggle.setIcon(get_svg_icon("sidebar", pal.get("textSecondary", "#AEACA4"), 18))
+            self.btn_github.setIcon(get_svg_icon("github", pal["text"], 14))
+            self.btn_nav_update.setIcon(get_svg_icon("download", pal["onAccent"], 15))
             self.drop_zone.update_palette(pal)
+            self.queue_page.update_palette(pal)
+            self._refresh_watch_list()
             self.ed_hotkey.update_palette(pal)
             if hasattr(self, "ed_drag_hotkey"):
                 self.ed_drag_hotkey.update_palette(pal)
-            if hasattr(self, "_pt_icon_lbl"):
-                self._pt_icon_lbl.setPixmap(get_svg_pixmap("keyboard", pal.get("accent", "#7F77DD"), 20))
-            if hasattr(self, "_drag_icon_lbl"):
-                self._drag_icon_lbl.setPixmap(get_svg_pixmap("mouse", pal.get("accent", "#7F77DD"), 20))
-            if hasattr(self, "btn_qr"):
-                self.btn_qr.setIcon(get_svg_icon("qr", pal.get("accent", "#7F77DD"), 16))
-            self.btn_preset.setIcon(get_svg_icon("tune", pal.get("accent", "#7F77DD"), 16))
+            for bar in (self.nav_top, self.nav_dock):
+                bar.set_look(pal, self._motion_allowed())
+            self._apply_layout(self._layout_choice)
+            for name, card in self._layout_cards.items():
+                card.setIcon(QIcon(layout_preview(name, pal, ratio=max(1.0, self.devicePixelRatioF()))))
+            for label, icon, size in self._tinted_icons:
+                label.setPixmap(get_svg_pixmap(icon, pal["accentStrong"], size))
+            self.donut_page.update_palette(pal)
             self.btn_recheck_eng.setIcon(get_svg_icon("refresh", pal.get("text", "#F1EFE8"), 14))
-            if hasattr(self, "_lbl_about_ver"):
-                self._lbl_about_ver.setStyleSheet(
-                    "background-color: {accentSoft}; color: {accent}; border-radius: 8px; "
-                    "padding: 2px 9px; font-weight: bold; font-size: 8.5pt;".format(**pal)
-                )
+            self.about_page.update_palette(pal)
+            for page in self._tab_pages:
+                page.update_palette(pal)
+            self._engines_loaded = False  # its cards hold theme colors; rebuilt when the page opens
             for sw in self._toggle_switches:
                 sw.update_palette(pal)
             for btn, ic_name in self._lib_btns:
@@ -1688,6 +1478,8 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         finally:
             self.setUpdatesEnabled(True)
             self.update()
+        if crossfade:
+            self._theme_overlay.play(before, self._ambient.grab(), self._ambient.rect(), pal["motion"]["transition"], 280)
 
     def _make_page_header(self, title_str, subtitle_str=""):
         box = QtWidgets.QVBoxLayout()
@@ -1722,33 +1514,76 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             row.addWidget(right_widget, 0, Qt.AlignVCenter)
         return card
 
-    def _make_toggle_block(self, title, checked, desc="", on_toggle=None):
-        box = QtWidgets.QVBoxLayout()
-        box.setSpacing(6)
+    def _setting_row(self, title, desc, control):
+        """Text on the left, control on the right: the one layout for every setting."""
+        row = QtWidgets.QHBoxLayout()
+        row.setSpacing(16)
+        text = QtWidgets.QVBoxLayout()
+        text.setSpacing(2)
         t_lbl = QtWidgets.QLabel(title)
-        t_lbl.setFont(QFont("Segoe UI", 9.5, QFont.DemiBold))
+        t_lbl.setObjectName("FieldTitle")
         t_lbl.setWordWrap(True)
-        box.addWidget(t_lbl)
-        sw = ToggleSwitch(checked, self.palette)
-        self._toggle_switches.append(sw)
-        if on_toggle is not None:
-            sw.toggled.connect(on_toggle)
-        box.addWidget(sw, 0, Qt.AlignLeft)
+        text.addWidget(t_lbl)
         if desc:
             d_lbl = QtWidgets.QLabel(desc)
             d_lbl.setObjectName("MutedText")
             d_lbl.setWordWrap(True)
-            box.addWidget(d_lbl)
-        return box, sw
+            text.addWidget(d_lbl)
+        row.addLayout(text, 1)
+        row.addWidget(control, 0, Qt.AlignVCenter)
+        return row
+
+    def _make_toggle_block(self, title, checked, desc="", on_toggle=None):
+        sw = ToggleSwitch(checked, self.palette, show_label=False)
+        sw.setAccessibleName(title)
+        self._toggle_switches.append(sw)
+        if on_toggle is not None:
+            sw.toggled.connect(on_toggle)
+        return self._setting_row(title, desc, sw), sw
 
     def _make_field_block(self, label_text, widget):
-        box = QtWidgets.QVBoxLayout()
-        box.setSpacing(5)
-        lbl = QtWidgets.QLabel(label_text)
-        lbl.setObjectName("MutedText")
-        box.addWidget(lbl)
-        box.addWidget(widget, 0, Qt.AlignLeft)
-        return box
+        widget.setAccessibleName(label_text)
+        return self._setting_row(label_text, "", widget)
+
+    def _scroll_section(self, items):
+        """Cards (or layouts) below each other, scrolling only when they do not fit."""
+        scroll = _SmoothScrollArea(self)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        body = QtWidgets.QWidget()
+        column = QtWidgets.QVBoxLayout(body)
+        column.setContentsMargins(0, 2, 8, 10)
+        column.setSpacing(14)
+        for item in items:
+            (column.addWidget if isinstance(item, QtWidgets.QWidget) else column.addLayout)(item)
+        column.addStretch()
+        scroll.setWidget(body)
+        return scroll
+
+    def _add_tabbed_page(self, header, sections):
+        page = SectionTabs(header, [
+            (self._t(key), icon, content if isinstance(content, QtWidgets.QWidget) else self._scroll_section(content))
+            for key, icon, content in sections], self.palette)
+        self._tab_pages.append(page)
+        self.stack.addWidget(page)
+        return page
+
+    def _card(self, title=""):
+        card = QtWidgets.QFrame()
+        card.setObjectName("Card")
+        box = QtWidgets.QVBoxLayout(card)
+        box.setContentsMargins(18, 16, 18, 16)
+        box.setSpacing(12)
+        if title:
+            head = QtWidgets.QLabel(title)
+            head.setObjectName("SectionTitle")
+            box.addWidget(head)
+        return card, box
+
+    @staticmethod
+    def _divider():
+        line = QtWidgets.QFrame()
+        line.setObjectName("Divider")
+        return line
 
     # ------------------------------------------------------------------
     # PAGE 0: BERANDA (HomePage.axaml)
@@ -1759,32 +1594,55 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(14)
 
-        lay.addLayout(self._make_page_header(self._t("nav_home")))
+        lay.addLayout(self._make_page_header(self._t("nav_home"), self._t("hd_home")))
 
         self.drop_zone = _DropZoneWidget(self.palette, lang=self._lang)
         self.drop_zone.files_dropped.connect(self.files_submitted.emit)
+        self.drop_zone.link_dropped.connect(self._on_link_dropped)
         self.drop_zone.clicked.connect(self.browse_requested.emit)
-        lay.addWidget(self.drop_zone)
+        paste = QtWidgets.QShortcut(QtGui.QKeySequence.Paste, tab)
+        paste.setContext(Qt.WidgetWithChildrenShortcut)
+        paste.activated.connect(self._paste_files)
+        lay.addWidget(self.drop_zone, 1)
+
+        self._tile_grid = QtWidgets.QGridLayout()
+        self._tile_grid.setSpacing(10)
+        self._action_tiles = []
+        for key, action, icon in (("qa_crop", "tool_crop", "crop"), ("qa_compress", "img_compress_custom", "compress"),
+                                  ("qa_merge", "pdf_merge_order", "merge"), ("qa_hide", "tool_hide", "hide"),
+                                  ("qa_edit", "tool_image_edit", "tune"), ("qa_qr", "filee_connect", "qr")):
+            tile = ActionTile(icon, self._t(key), self.palette, note=self._t(key + "_sub"))
+            tile.clicked.connect(lambda _c=False, a=action: self.quick_action_requested.emit(a, []))
+            tile.files_dropped.connect(lambda files, a=action: self.quick_action_requested.emit(a, files))
+            self._action_tiles.append(tile)
+        self._tile_columns = 0
+        self._layout_tiles(3)
+        lay.addLayout(self._tile_grid)
 
         bar = QtWidgets.QHBoxLayout()
+        bar.setSpacing(10)
         lbl_hist = QtWidgets.QLabel(self._t("home_recent"))
         lbl_hist.setObjectName("SectionTitle")
-        btn_clr = QtWidgets.QPushButton(self._t("home_clear"))
-        btn_clr.setObjectName("GhostDangerBtn")
-        btn_clr.setStyleSheet("border: none; background: transparent;")
-        btn_clr.clicked.connect(self._clear_history)
-        bar.addWidget(lbl_hist)
-        bar.addStretch()
-        bar.addWidget(btn_clr)
-        lay.addLayout(bar)
-
         self.ed_hist_search = QtWidgets.QLineEdit()
         self.ed_hist_search.setPlaceholderText(self._t("home_search"))
+        self.ed_hist_search.setAccessibleName(self._t("home_search"))
+        self.ed_hist_search.setClearButtonEnabled(True)
+        self.ed_hist_search.setMinimumWidth(90)
+        self.ed_hist_search.setMaximumWidth(280)
         self.ed_hist_search.textChanged.connect(self._on_history_search)
-        lay.addWidget(self.ed_hist_search)
+        self.btn_clear_history = QtWidgets.QPushButton(self._t("home_clear"))
+        self.btn_clear_history.setObjectName("GhostDangerBtn")
+        self.btn_clear_history.clicked.connect(self._clear_history)
+        bar.addWidget(lbl_hist)
+        bar.addStretch(1)
+        bar.addWidget(self.ed_hist_search, 2)
+        bar.addWidget(self.btn_clear_history)
+        lay.addLayout(bar)
 
         self.hist_scroll = _SmoothScrollArea(self)
         self.hist_scroll.setWidgetResizable(True)
+        self.hist_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.hist_scroll.setMinimumHeight(90)
         self.hist_container = QtWidgets.QWidget()
         self.hist_list_lay = QtWidgets.QVBoxLayout(self.hist_container)
         self.hist_list_lay.setContentsMargins(0, 2, 6, 4)
@@ -1794,6 +1652,21 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
 
         self.stack.addWidget(tab)
         self.refresh_history()
+
+    def _layout_tiles(self, columns):
+        if columns == self._tile_columns:
+            return
+        self._tile_columns = columns
+        while self._tile_grid.count():
+            self._tile_grid.takeAt(0)
+        for index, tile in enumerate(self._action_tiles):
+            self._tile_grid.addWidget(tile, index // columns, index % columns)
+
+    def _on_link_dropped(self):
+        QtWidgets.QMessageBox.information(self, "Dropora", self._t("home_drop_link"))
+
+    def _paste_files(self):
+        self.drop_zone.take_mime(QtWidgets.QApplication.clipboard().mimeData())
 
     def _on_history_search(self, txt):
         self._search_query = (txt or "").strip().lower()
@@ -1811,11 +1684,13 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             it = self.hist_list_lay.takeAt(0)
             w = it.widget()
             if w is not None:
+                w.hide()  # deleteLater alone would leave the old row visible for a moment.
                 w.deleteLater()
 
         if hasattr(self, "lbl_hist_count"):
-            self.lbl_hist_count.setText("{0} item tersimpan".format(len(self.history)))
+            self.lbl_hist_count.setText(self._t("gen_hist_count").format(len(self.history)))
         self.ed_hist_search.setVisible(bool(self.history))
+        self.btn_clear_history.setVisible(bool(self.history))
         q = self._search_query
         items = [
             h for h in self.history
@@ -1832,60 +1707,110 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             self.hist_list_lay.addStretch()
             return
 
+        self._thumb_labels = {}
         for h in items[:30]:
             out_path = h.get("output", "")
+            exists = bool(out_path) and os.path.exists(out_path)
             ext = os.path.splitext(out_path)[1].lstrip(".").upper()[:5] or "OK"
             card = QtWidgets.QFrame()
             card.setObjectName("Card")
             row = QtWidgets.QHBoxLayout(card)
-            row.setContentsMargins(14, 10, 14, 10)
+            row.setContentsMargins(12, 9, 12, 9)
             row.setSpacing(12)
 
             badge = QtWidgets.QLabel(ext)
-            badge.setFixedSize(42, 42)
+            badge.setFixedSize(44, 44)
             badge.setAlignment(Qt.AlignCenter)
             badge.setStyleSheet(
-                "background-color: {accentSoft}; color: {accentStrong}; "
-                "border-radius: 9px; font-weight: bold; font-size: 8.5pt;".format(**self.palette)
+                "background-color: {accentSoft}; color: {accentText}; "
+                "border-radius: 9px; font-weight: bold; font-size: 8pt;".format(
+                    accentSoft=self.palette["accentSoft"],
+                    accentText=readable_color(self.palette["accentStrong"], self.palette["accentSoft"]))
             )
             row.addWidget(badge)
+            if exists:
+                thumb = self._thumbs.request(out_path)
+                if thumb is not None:
+                    self._set_thumb(badge, thumb)
+                else:
+                    self._thumb_labels.setdefault(out_path, []).append(badge)
 
             info = QtWidgets.QVBoxLayout()
             info.setSpacing(2)
-            lbl_name = QtWidgets.QLabel(os.path.basename(out_path) or out_path)
+            lbl_name = ElidedLabel(os.path.basename(out_path) or out_path)
             lbl_name.setFont(QFont("Segoe UI", 9.5, QFont.Bold))
-            lbl_name.setWordWrap(True)
-            lbl_sub = QtWidgets.QLabel("{0}  ·  {1}".format(h.get("action", ""), h.get("time", "")))
+            lbl_name.setToolTip(out_path)
+            when = " ".join(x for x in (self._short_date(h.get("date", "")), h.get("time", "")) if x)
+            lbl_sub = ElidedLabel("  ·  ".join(x for x in (
+                self._action_label(h.get("action", "")), when,
+                "" if exists else self._t("home_missing")) if x), Qt.ElideRight)
             lbl_sub.setObjectName("MutedText")
-            lbl_sub.setWordWrap(True)
             info.addWidget(lbl_name)
             info.addWidget(lbl_sub)
             row.addLayout(info, 1)
 
-            btn_open = QtWidgets.QPushButton(self._t("open_file"))
+            btn_open = QtWidgets.QPushButton(" " + self._t("open_file"))
             btn_open.setIcon(get_svg_icon("file", self.palette.get("text", "#1F1E1D"), 13))
             btn_open.clicked.connect(lambda _c=False, p=out_path: self._open_path(p))
-            btn_dir = QtWidgets.QPushButton(self._t("open_folder"))
-            btn_dir.setIcon(get_svg_icon("folder", self.palette.get("text", "#1F1E1D"), 13))
+            btn_open.setEnabled(exists)
+            btn_dir = QtWidgets.QPushButton()
+            btn_dir.setIcon(get_svg_icon("folder", self.palette["text"], 16))
+            btn_dir.setToolTip(self._t("open_folder"))
+            btn_dir.setAccessibleName(self._t("open_folder"))
+            btn_dir.setProperty("compact", True)
+            btn_dir.setMinimumWidth(38)
             btn_dir.clicked.connect(lambda _c=False, p=out_path: self._open_folder_for(p))
+            btn_dir.setEnabled(os.path.isdir(os.path.dirname(out_path)))
             row.addWidget(btn_open)
             row.addWidget(btn_dir)
             self.hist_list_lay.addWidget(card)
 
         self.hist_list_lay.addStretch()
 
+    @staticmethod
+    def _short_date(iso):
+        date = QtCore.QDate.fromString(str(iso), "yyyy-MM-dd")
+        return date.toString("dd/MM/yyyy") if date.isValid() else ""
+
+    def _action_label(self, action):
+        if action.startswith(PRESET_PREFIX):
+            return "Preset"
+        if not hasattr(self, "_action_names"):
+            self._action_names = {aid: name for aid, name, _cat in preset_actions_for_language(self._lang)}
+            for alias, aid in (("media_clip", "tool_clip"), ("zip_extract", "archive_extract"),
+                               ("pdf_merge", "pdf_merge_order")):
+                self._action_names.setdefault(alias, self._action_names.get(aid, alias))
+        return self._action_names.get(action, action.replace("_", " "))
+
+    def _set_thumb(self, badge, pixmap):
+        badge.setText("")
+        badge.setStyleSheet("background: transparent;")
+        badge.setPixmap(rounded_thumb(pixmap, 44, 9, self.devicePixelRatioF()))
+
+    def _on_thumb_ready(self, path, pixmap):
+        for badge in self._thumb_labels.pop(path, []):
+            try:
+                self._set_thumb(badge, pixmap)
+            except RuntimeError:
+                pass  # The list was rebuilt while the thumbnail was loading.
+
     def _open_path(self, p):
-        if p and os.path.exists(p):
-            os.startfile(p)
-        else:
-            QtWidgets.QMessageBox.information(self, "Filee Classic", self._t("msg_file_missing"))
+        if not open_path(p):
+            QtWidgets.QMessageBox.information(self, "Dropora", self._t("msg_file_missing"))
 
     def _open_folder_for(self, p):
-        if not p:
-            return
-        folder = p if os.path.isdir(p) else os.path.dirname(p)
-        if folder and os.path.exists(folder):
-            os.startfile(folder)
+        if p:
+            open_path(p if os.path.isdir(p) else os.path.dirname(p))
+
+    def _build_queue_page(self):
+        self.queue_page = QueuePage(self._t, self.palette, self._make_page_header(self._t("nav_queue"), self._t("hd_queue")))
+        self.queue_page.run_requested.connect(self.files_submitted.emit)
+        self.queue_page.preset_requested.connect(self.preset_requested.emit)
+        self.queue_page.cancel_requested.connect(self.cancel_job_requested.emit)
+        self.queue_page.move_job_requested.connect(self.move_job_requested.emit)
+        self.queue_page.remove_job_requested.connect(self.remove_job_requested.emit)
+        self.queue_page.clear_jobs_requested.connect(self.clear_jobs_requested.emit)
+        self.stack.addWidget(self.queue_page)
 
     def _clear_history(self):
         self.history = []
@@ -1893,22 +1818,9 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         self.history_cleared.emit()
 
     # ------------------------------------------------------------------
-    # PAGE 1: UMUM (GeneralPage.axaml — exact Filee layout & toggles)
+    # PAGE 1: UMUM (GeneralPage.axaml — exact Dropora layout & toggles)
     # ------------------------------------------------------------------
     def _build_general_page(self):
-        tab = QtWidgets.QWidget()
-        vlay = QtWidgets.QVBoxLayout(tab)
-        vlay.setContentsMargins(0, 0, 0, 0)
-        vlay.setSpacing(12)
-        vlay.addLayout(self._make_page_header(self._t("nav_general")))
-
-        scroll = _SmoothScrollArea(self)
-        scroll.setWidgetResizable(True)
-        cont = QtWidgets.QWidget()
-        mlay = QtWidgets.QVBoxLayout(cont)
-        mlay.setContentsMargins(0, 2, 10, 12)
-        mlay.setSpacing(14)
-
         # --- CARD 1: Startup, Tray, Close Behavior, Explorer Context Menu ---
         card_sys = QtWidgets.QFrame()
         card_sys.setObjectName("Card")
@@ -1951,31 +1863,20 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         cs_lay.addLayout(self._make_field_block(self._t("gen_close"), self.cb_close_action))
 
         ctx_on = is_context_menu_installed()
-        blk_ctx, self.chk_ctx_menu = self._make_toggle_block(
-            self._t("gen_ctx"),
-            ctx_on,
-            on_toggle=self._on_ctx_switch_toggled,
-        )
-        cs_lay.addLayout(blk_ctx)
-
-        self._lbl_ctx_note = QtWidgets.QLabel(
-            self._t("gen_ctx_on") if ctx_on else self._t("gen_ctx_off")
-        )
-        self._lbl_ctx_note.setObjectName("MutedText")
-        cs_lay.addWidget(self._lbl_ctx_note)
-
-        reg_row = QtWidgets.QHBoxLayout()
-        reg_row.setSpacing(8)
-        self.btn_reg = QtWidgets.QPushButton()
-        self._refresh_reg_btn()
-        self.btn_reg.clicked.connect(self._toggle_reg)
         btn_exp = QtWidgets.QPushButton(self._t("gen_export_reg"))
         btn_exp.clicked.connect(self._export_reg)
-        reg_row.addWidget(self.btn_reg)
-        reg_row.addWidget(btn_exp)
-        reg_row.addStretch()
-        cs_lay.addLayout(reg_row)
-        mlay.addWidget(card_sys)
+        self.chk_ctx_menu = ToggleSwitch(ctx_on, self.palette, show_label=False)
+        self.chk_ctx_menu.setAccessibleName(self._t("gen_ctx"))
+        self.chk_ctx_menu.toggled.connect(self._on_ctx_switch_toggled)
+        self._toggle_switches.append(self.chk_ctx_menu)
+        ctx_box = QtWidgets.QWidget()
+        ctx_row = QtWidgets.QHBoxLayout(ctx_box)
+        ctx_row.setContentsMargins(0, 0, 0, 0)
+        ctx_row.setSpacing(12)
+        ctx_row.addWidget(btn_exp)
+        ctx_row.addWidget(self.chk_ctx_menu)
+        cs_lay.addWidget(self._divider())
+        cs_lay.addLayout(self._setting_row(self._t("gen_ctx"), self._t("gen_ctx_sub"), ctx_box))
 
         # --- CARD 2: Default Save Location ---
         card_out = QtWidgets.QFrame()
@@ -1983,14 +1884,6 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         co_lay = QtWidgets.QVBoxLayout(card_out)
         co_lay.setContentsMargins(20, 18, 20, 18)
         co_lay.setSpacing(14)
-
-        lbl_out = QtWidgets.QLabel(self._t("gen_save_loc"))
-        lbl_out.setObjectName("SectionTitle")
-        co_lay.addWidget(lbl_out)
-        lbl_out_sub = QtWidgets.QLabel(self._t("gen_save_loc_sub"))
-        lbl_out_sub.setObjectName("MutedText")
-        lbl_out_sub.setWordWrap(True)
-        co_lay.addWidget(lbl_out_sub)
 
         self.cb_outmode = QtWidgets.QComboBox()
         self.cb_outmode.setFixedWidth(250)
@@ -2000,7 +1893,8 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         if om_idx >= 0:
             self.cb_outmode.setCurrentIndex(om_idx)
         self.cb_outmode.currentIndexChanged.connect(self._on_outmode_changed)
-        co_lay.addWidget(self.cb_outmode, 0, Qt.AlignLeft)
+        self.cb_outmode.setAccessibleName(self._t("gen_save_loc"))
+        co_lay.addLayout(self._setting_row(self._t("gen_save_loc"), self._t("gen_save_loc_sub"), self.cb_outmode))
 
         self._custom_dir_wrap = QtWidgets.QWidget()
         od_row = QtWidgets.QHBoxLayout(self._custom_dir_wrap)
@@ -2015,6 +1909,7 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         od_row.addWidget(btn_od)
         self._custom_dir_wrap.setVisible(self.cfg.get("output_mode", "same_folder") == "custom_folder")
         co_lay.addWidget(self._custom_dir_wrap)
+        co_lay.addWidget(self._divider())
 
         blk_dates, self.chk_keep_dates = self._make_toggle_block(
             self._t("gen_keep_dates"),
@@ -2039,7 +1934,6 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             on_toggle=lambda _v: self._save_settings(silent=True),
         )
         co_lay.addLayout(blk_open)
-        mlay.addWidget(card_out)
 
         # --- CARD 3: Conversion History ---
         card_hist = QtWidgets.QFrame()
@@ -2060,7 +1954,7 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
 
         self.sp_history_limit = QtWidgets.QSpinBox()
         self.sp_history_limit.setFixedWidth(140)
-        self.sp_history_limit.setRange(50, 500)
+        self.sp_history_limit.setRange(50, 2000)
         self.sp_history_limit.setSingleStep(50)
         self.sp_history_limit.setValue(int(self.cfg.get("history_limit", 100)))
         self.sp_history_limit.valueChanged.connect(lambda _v: self._save_settings(silent=True))
@@ -2076,7 +1970,6 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         hr_btns.addWidget(self.lbl_hist_count)
         hr_btns.addStretch()
         ch_lay.addLayout(hr_btns)
-        mlay.addWidget(card_hist)
 
         # --- CARD 4: Presets & Settings (3 columns with vertical dividers, matching screenshot 4) ---
         card_lib = QtWidgets.QFrame()
@@ -2088,36 +1981,19 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         lbl_lib.setObjectName("SectionTitle")
         cl_lay.addWidget(lbl_lib)
 
-        lib_cols = QtWidgets.QHBoxLayout()
-        lib_cols.setSpacing(16)
         cols_spec = [
             (self._t("gen_export"), self._t("gen_export_sub"), "upload", self._export_settings_json),
             (self._t("gen_import"), self._t("gen_import_sub"), "download", self._import_settings_json),
             (self._t("gen_reset"), self._t("gen_reset_sub"), "undo", self._reset_settings_default),
         ]
-        for ci, (col_title, col_desc, ic_name, handler) in enumerate(cols_spec):
-            if ci > 0:
-                div = QtWidgets.QFrame()
-                div.setFrameShape(QtWidgets.QFrame.VLine)
-                div.setFixedWidth(1)
-                div.setStyleSheet("background-color: {border};".format(**self.palette))
-                lib_cols.addWidget(div)
-            cbox = QtWidgets.QVBoxLayout()
-            cbox.setSpacing(8)
+        for col_title, col_desc, ic_name, handler in cols_spec:
             b = QtWidgets.QPushButton("  " + col_title)
-            b.setIcon(get_svg_icon(ic_name, self.palette.get("text", "#F1EFE8"), 15))
+            b.setIcon(get_svg_icon(ic_name, self.palette["text"], 15))
             b.setIconSize(QtCore.QSize(15, 15))
+            b.setMinimumWidth(140)
             b.clicked.connect(handler)
             self._lib_btns.append((b, ic_name))
-            d = QtWidgets.QLabel(col_desc)
-            d.setObjectName("MutedText")
-            d.setWordWrap(True)
-            cbox.addWidget(b, 0, Qt.AlignLeft)
-            cbox.addWidget(d)
-            cbox.addStretch()
-            lib_cols.addLayout(cbox, 1)
-        cl_lay.addLayout(lib_cols)
-        mlay.addWidget(card_lib)
+            cl_lay.addLayout(self._setting_row(col_desc, "", b))
 
         # --- CARD 5: Settings Folder (matching screenshot 4) ---
         card_dir = QtWidgets.QFrame()
@@ -2142,12 +2018,9 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         btn_open_data = QtWidgets.QPushButton(self._t("gen_open"))
         btn_open_data.clicked.connect(self._open_data_folder)
         cd_row.addWidget(btn_open_data, 0, Qt.AlignVCenter)
-        mlay.addWidget(card_dir)
-        mlay.addStretch()
-
-        scroll.setWidget(cont)
-        vlay.addWidget(scroll, 1)
-        self.stack.addWidget(tab)
+        self._add_tabbed_page(self._make_page_header(self._t("nav_general"), self._t("hd_general")), (
+            ("tab_system", "windows", [card_sys]), ("tab_output", "folder", [card_out]),
+            ("tab_backup", "archive", [card_hist, card_lib, card_dir])))
 
     def _on_outmode_changed(self, _idx):
         is_custom = (self.cb_outmode.currentData() == "custom_folder")
@@ -2160,9 +2033,12 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
                 install_context_menu()
             elif not checked and is_context_menu_installed():
                 uninstall_context_menu()
-            self._refresh_reg_btn()
         except Exception as e:
             QtWidgets.QMessageBox.warning(self, "Registry", str(e))
+        # Show what is really in the registry, also after a failure.
+        self.chk_ctx_menu.blockSignals(True)
+        self.chk_ctx_menu.setChecked(is_context_menu_installed())
+        self.chk_ctx_menu.blockSignals(False)
 
     def _browse_out_dir(self):
         d = QtWidgets.QFileDialog.getExistingDirectory(self, "Pilih Folder Output Kustom")
@@ -2174,29 +2050,20 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
     # PAGE 2: PEMICU (Clean 3-Card Zero-Collision Shortcuts Layout)
     # ------------------------------------------------------------------
     def _build_triggers_page(self):
-        tab = QtWidgets.QWidget()
-        vlay = QtWidgets.QVBoxLayout(tab)
-        vlay.setContentsMargins(0, 0, 0, 0)
-        vlay.setSpacing(12)
-
-        # Clean header row (no fake/duplicate "+ Add gesture" button)
         hdr_row = QtWidgets.QHBoxLayout()
         hdr_row.addLayout(self._make_page_header(
             self._t("nav_triggers"),
             self._t("trig_sub")
-        ))
-        hdr_row.addStretch()
+        ), 1)
         btn_retry = QtWidgets.QPushButton(self._t("trig_retry"))
         btn_retry.setAutoDefault(False)
-        btn_retry.setFocusPolicy(Qt.NoFocus)
+        btn_retry.setFocusPolicy(Qt.TabFocus)
         btn_retry.setCursor(Qt.PointingHandCursor)
         btn_retry.clicked.connect(lambda: self._save_settings(silent=True))
         hdr_row.addWidget(btn_retry, 0, Qt.AlignTop)
-        vlay.addLayout(hdr_row)
-
         # Hidden backward-compatible widgets kept synced for _save_settings & audits
         self.cb_trigger = QtWidgets.QComboBox()
-        for label, key in [("Tahan Ctrl (Asli Filee)", "ctrl"), ("Custom shortcut", "custom")]:
+        for label, key in [("Tahan Ctrl (Asli Dropora)", "ctrl"), ("Custom shortcut", "custom")]:
             self.cb_trigger.addItem(label, key)
         cur_trig = str(self.cfg.get("trigger_modifier", "ctrl"))
         if cur_trig not in ("ctrl", "custom"):
@@ -2223,17 +2090,6 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         self.chk_hold = ToggleSwitch(bool(self.cfg.get("ctrl_hold_enabled", False)), self.palette)
         self.chk_hold.setVisible(False)
 
-        scroll = _SmoothScrollArea(self)
-        scroll.setWidgetResizable(True)
-        cont = QtWidgets.QWidget()
-        mlay = QtWidgets.QVBoxLayout(cont)
-        mlay.setContentsMargins(0, 2, 10, 22)
-        mlay.setSpacing(14)
-
-        lbl_stat = QtWidgets.QLabel(self._t("trig_status"))
-        lbl_stat.setObjectName("MutedText")
-        mlay.addWidget(lbl_stat)
-
         # --- CARD 1: POWERTOYS-STYLE CUSTOM ACTIVATION SHORTCUT ---
         card_pt = QtWidgets.QFrame()
         card_pt.setObjectName("Card")
@@ -2241,47 +2097,12 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         pt_lay.setContentsMargins(20, 18, 20, 18)
         pt_lay.setSpacing(14)
 
-        pt_top = QtWidgets.QHBoxLayout()
-        pt_top.setSpacing(12)
         self.chk_chord = ToggleSwitch(bool(self.cfg.get("key_chord_enabled", True)), self.palette, show_label=False)
         self._toggle_switches.append(self.chk_chord)
         self.chk_chord.toggled.connect(lambda _v: (self._refresh_trigger_pills(), self._save_settings(silent=True)))
-        pt_ic = QtWidgets.QLabel()
-        pt_ic.setFixedSize(28, 28)
-        pt_ic.setAlignment(Qt.AlignCenter)
-        pt_ic.setPixmap(get_svg_pixmap("keyboard", self.palette.get("accent", "#7F77DD"), 20))
-        self._pt_icon_lbl = pt_ic
+        pt_lay.addLayout(self._trigger_head("keyboard", "trig_act_title", "trig_act_sub", self.chk_chord))
+        pt_lay.addLayout(self._keys_row(self.ed_hotkey, self._clear_kb_hotkey))
 
-        pt_col = QtWidgets.QVBoxLayout()
-        pt_col.setSpacing(2)
-        pt_t = QtWidgets.QLabel(self._t("trig_act_title"))
-        pt_t.setFont(QFont("Segoe UI", 10.5, QFont.Bold))
-        pt_d = QtWidgets.QLabel(self._t("trig_act_sub"))
-        pt_d.setObjectName("MutedText")
-        pt_d.setWordWrap(True)
-        pt_col.addWidget(pt_t)
-        pt_col.addWidget(pt_d)
-
-        btn_del_kb = QtWidgets.QPushButton()
-        btn_del_kb.setFixedSize(28, 28)
-        btn_del_kb.setAutoDefault(False)
-        btn_del_kb.setFocusPolicy(Qt.NoFocus)
-        btn_del_kb.setCursor(Qt.PointingHandCursor)
-        btn_del_kb.setIcon(get_svg_icon("undo", self.palette.get("textSecondary", "#AEACA4"), 15))
-        btn_del_kb.setToolTip(self._t("trig_reset_tip"))
-        btn_del_kb.setStyleSheet("QPushButton { background: transparent; border: none; padding: 0; }")
-        btn_del_kb.clicked.connect(self._clear_kb_hotkey)
-
-        pt_top.addWidget(self.chk_chord, 0, Qt.AlignVCenter)
-        pt_top.addWidget(pt_ic, 0, Qt.AlignVCenter)
-        pt_top.addLayout(pt_col, 1)
-        pt_top.addWidget(self.ed_hotkey, 0, Qt.AlignVCenter)
-        pt_top.addWidget(btn_del_kb, 0, Qt.AlignVCenter)
-        pt_lay.addLayout(pt_top)
-
-        g_pt = QtWidgets.QGridLayout()
-        g_pt.setHorizontalSpacing(18)
-        g_pt.setVerticalSpacing(10)
         cb_act_pt = QtWidgets.QComboBox()
         cb_act_pt.addItem(self._t("trig_scope_exp"), "explorer")
         cb_act_pt.addItem(self._t("trig_scope_any"), "anywhere")
@@ -2290,7 +2111,7 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             cb_act_pt.setCurrentIndex(si)
         cb_act_pt.currentIndexChanged.connect(lambda _i: self._save_settings(silent=True))
         self._cb_act_pt = cb_act_pt
-        g_pt.addLayout(self._make_stretch_field(self._t("trig_active_in"), cb_act_pt), 0, 0)
+        pt_lay.addLayout(self._make_stretch_field(self._t("trig_active_in"), cb_act_pt))
 
         cb_face_pt = QtWidgets.QComboBox()
         cb_face_pt.addItem(self._t("trig_face_front"), "front")
@@ -2300,10 +2121,7 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             cb_face_pt.setCurrentIndex(fi)
         cb_face_pt.currentIndexChanged.connect(lambda _i: self._save_settings(silent=True))
         self._cb_face_pt = cb_face_pt
-        g_pt.addLayout(self._make_stretch_field(self._t("trig_opens_on"), cb_face_pt), 0, 1)
-        g_pt.setColumnStretch(0, 1)
-        g_pt.setColumnStretch(1, 1)
-        pt_lay.addLayout(g_pt)
+        pt_lay.addLayout(self._make_stretch_field(self._t("trig_opens_on"), cb_face_pt))
 
         self._lbl_conflict_warn = QtWidgets.QLabel(self._t("trig_conflict_warn"))
         self._lbl_conflict_warn.setWordWrap(True)
@@ -2314,7 +2132,6 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         )
         self._lbl_conflict_warn.setVisible(False)
         pt_lay.addWidget(self._lbl_conflict_warn)
-        mlay.addWidget(card_pt)
 
         # --- CARD 2: EXPLORER DRAG & HOLD GESTURE (Unified PowerToys Keycap Style) ---
         card_drag = QtWidgets.QFrame()
@@ -2335,27 +2152,9 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         init_mouse_key = str(self.cfg.get("drag_mouse_button", "left")).lower()
         init_is_hold = bool(self.cfg.get("ctrl_hold_enabled", False)) and not bool(self.cfg.get("ctrl_drag_enabled", True))
 
-        d_top = QtWidgets.QHBoxLayout()
-        d_top.setSpacing(12)
         self.chk_ctrl = ToggleSwitch(bool(self.cfg.get("ctrl_drag_enabled", True)), self.palette, show_label=False)
         self._toggle_switches.append(self.chk_ctrl)
         self.chk_ctrl.toggled.connect(lambda _v: (self._refresh_trigger_pills(), self._save_settings(silent=True)))
-
-        drag_ic = QtWidgets.QLabel()
-        drag_ic.setFixedSize(28, 28)
-        drag_ic.setAlignment(Qt.AlignCenter)
-        drag_ic.setPixmap(get_svg_pixmap("mouse", self.palette.get("accent", "#7F77DD"), 20))
-        self._drag_icon_lbl = drag_ic
-
-        d_title_col = QtWidgets.QVBoxLayout()
-        d_title_col.setSpacing(2)
-        lbl_dt = QtWidgets.QLabel(self._t("trig_drag_title"))
-        lbl_dt.setFont(QFont("Segoe UI", 10.5, QFont.Bold))
-        lbl_ds = QtWidgets.QLabel(self._t("trig_drag_sub"))
-        lbl_ds.setObjectName("MutedText")
-        lbl_ds.setWordWrap(True)
-        d_title_col.addWidget(lbl_dt)
-        d_title_col.addWidget(lbl_ds)
 
         self.ed_drag_hotkey = ActivationShortcutField(
             init_drag_mods,
@@ -2366,22 +2165,8 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         )
         self.ed_drag_hotkey.hotkey_changed.connect(self._on_drag_hotkey_recorded)
 
-        btn_del_drag = QtWidgets.QPushButton()
-        btn_del_drag.setFixedSize(28, 28)
-        btn_del_drag.setAutoDefault(False)
-        btn_del_drag.setFocusPolicy(Qt.NoFocus)
-        btn_del_drag.setCursor(Qt.PointingHandCursor)
-        btn_del_drag.setIcon(get_svg_icon("undo", self.palette.get("textSecondary", "#AEACA4"), 15))
-        btn_del_drag.setToolTip(self._t("trig_reset_tip"))
-        btn_del_drag.setStyleSheet("QPushButton { background: transparent; border: none; padding: 0; }")
-        btn_del_drag.clicked.connect(self._reset_drag_gesture)
-
-        d_top.addWidget(self.chk_ctrl, 0, Qt.AlignVCenter)
-        d_top.addWidget(drag_ic, 0, Qt.AlignVCenter)
-        d_top.addLayout(d_title_col, 1)
-        d_top.addWidget(self.ed_drag_hotkey, 0, Qt.AlignVCenter)
-        d_top.addWidget(btn_del_drag, 0, Qt.AlignVCenter)
-        cd_lay.addLayout(d_top)
+        cd_lay.addLayout(self._trigger_head("mouse", "trig_drag_title", "trig_drag_sub", self.chk_ctrl))
+        cd_lay.addLayout(self._keys_row(self.ed_drag_hotkey, self._reset_drag_gesture))
 
         # Hidden backward-compatible modifier buttons kept synced for _save_settings & audits
         self._drag_mod_btns = {}
@@ -2393,16 +2178,13 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             mb.setVisible(False)
             self._drag_mod_btns[m_name] = mb
 
-        g1 = QtWidgets.QGridLayout()
-        g1.setHorizontalSpacing(18)
-        g1.setVerticalSpacing(12)
         cb_gest1 = QtWidgets.QComboBox()
         cb_gest1.addItem(self._t("trig_drag_opt"), "drag")
         cb_gest1.addItem(self._t("trig_hold_opt"), "hold")
         cb_gest1.setCurrentIndex(1 if init_is_hold else 0)
         cb_gest1.currentIndexChanged.connect(self._on_drag_mode_changed)
         self._cb_gest1 = cb_gest1
-        g1.addLayout(self._make_stretch_field(self._t("trig_gesture"), cb_gest1), 0, 0)
+        cd_lay.addLayout(self._make_stretch_field(self._t("trig_gesture"), cb_gest1))
 
         cb_mouse1 = QtWidgets.QComboBox()
         cb_mouse1.addItem("Left" if self._lang == "en" else "Kiri", "left")
@@ -2413,7 +2195,12 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             cb_mouse1.setCurrentIndex(mi)
         cb_mouse1.currentIndexChanged.connect(lambda _i: (self._refresh_trigger_pills(), self._save_settings(silent=True)))
         self._cb_mouse1 = cb_mouse1
-        g1.addLayout(self._make_stretch_field(self._t("trig_mouse_btn"), cb_mouse1), 0, 1)
+        self._drag_only = QtWidgets.QWidget()
+        drag_box = QtWidgets.QVBoxLayout(self._drag_only)
+        drag_box.setContentsMargins(0, 0, 0, 0)
+        drag_box.setSpacing(14)
+        drag_box.addLayout(self._make_stretch_field(self._t("trig_mouse_btn"), cb_mouse1))
+        cd_lay.addWidget(self._drag_only)
 
         cb_act_d = QtWidgets.QComboBox()
         cb_act_d.addItem(self._t("trig_scope_exp"), "explorer")
@@ -2423,7 +2210,7 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             cb_act_d.setCurrentIndex(di)
         cb_act_d.currentIndexChanged.connect(lambda _i: self._save_settings(silent=True))
         self._cb_act_d = cb_act_d
-        g1.addLayout(self._make_stretch_field(self._t("trig_active_in"), cb_act_d), 1, 0)
+        cd_lay.addLayout(self._make_stretch_field(self._t("trig_active_in"), cb_act_d))
 
         cb_face1 = QtWidgets.QComboBox()
         cb_face1.addItem(self._t("trig_face_front"), "front")
@@ -2433,31 +2220,17 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             cb_face1.setCurrentIndex(dfi)
         cb_face1.currentIndexChanged.connect(lambda _i: self._save_settings(silent=True))
         self._cb_face1 = cb_face1
-        g1.addLayout(self._make_stretch_field(self._t("trig_opens_on"), cb_face1), 1, 1)
-        g1.setColumnStretch(0, 1)
-        g1.setColumnStretch(1, 1)
-        cd_lay.addLayout(g1)
+        cd_lay.addLayout(self._make_stretch_field(self._t("trig_opens_on"), cb_face1))
 
-        # Late-modifier row with right-aligned ToggleSwitch
-        lm_row = QtWidgets.QHBoxLayout()
-        lm_row.setSpacing(14)
-        lm_col = QtWidgets.QVBoxLayout()
-        lm_col.setSpacing(2)
-        lm_t = QtWidgets.QLabel(self._t("trig_late_title"))
-        lm_t.setFont(QFont("Segoe UI", 9.5, QFont.DemiBold))
-        lm_d = QtWidgets.QLabel(self._t("trig_late_sub"))
-        lm_d.setObjectName("MutedText")
-        lm_d.setWordWrap(True)
-        lm_col.addWidget(lm_t)
-        lm_col.addWidget(lm_d)
-        self.chk_late_modifier = ToggleSwitch(bool(self.cfg.get("allow_late_modifier", True)), self.palette, show_label=False)
-        self._toggle_switches.append(self.chk_late_modifier)
-        self.chk_late_modifier.toggled.connect(lambda _v: self._save_settings(silent=True))
-        lm_row.addLayout(lm_col, 1)
-        lm_row.addWidget(self.chk_late_modifier, 0, Qt.AlignVCenter)
-        cd_lay.addLayout(lm_row)
+        late, self.chk_late_modifier = self._make_toggle_block(
+            self._t("trig_late_title"), bool(self.cfg.get("allow_late_modifier", True)), self._t("trig_late_sub"),
+            on_toggle=lambda _v: self._save_settings(silent=True))
+        drag_box.addLayout(late)
 
         # Hold duration slider (snapped cleanly to 50 ms steps: 250..1500 ms)
+        self._hold_only = QtWidgets.QWidget()
+        hold_box = QtWidgets.QVBoxLayout(self._hold_only)
+        hold_box.setContentsMargins(0, 0, 0, 0)
         sl_hdr = QtWidgets.QHBoxLayout()
         lbl_hd = QtWidgets.QLabel(self._t("trig_hold_dur"))
         lbl_hd.setObjectName("MutedText")
@@ -2466,7 +2239,7 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         sl_hdr.addWidget(lbl_hd)
         sl_hdr.addStretch()
         sl_hdr.addWidget(self._lbl_hold_val)
-        cd_lay.addLayout(sl_hdr)
+        hold_box.addLayout(sl_hdr)
 
         self._sl_hold = QtWidgets.QSlider(Qt.Horizontal)
         self._sl_hold.setRange(5, 30)  # steps of 50ms -> 250ms to 1500ms
@@ -2474,35 +2247,29 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         self._sl_hold.setPageStep(2)
         self._sl_hold.setValue(max(5, min(30, self.sp_hold_ms.value() // 50)))
         self._sl_hold.valueChanged.connect(self._on_hold_slider_changed)
-        cd_lay.addWidget(self._sl_hold)
-        mlay.addWidget(card_drag)
+        hold_box.addWidget(self._sl_hold)
+        cd_lay.addWidget(self._hold_only)
 
         # --- CARD 3: FLIP THE DONUT ---
-        card_flip = QtWidgets.QFrame()
-        card_flip.setObjectName("Card")
-        fl_lay = QtWidgets.QVBoxLayout(card_flip)
-        fl_lay.setContentsMargins(20, 18, 20, 18)
-        fl_lay.setSpacing(12)
-        lbl_fl = QtWidgets.QLabel(self._t("trig_flip_title"))
-        lbl_fl.setFont(QFont("Segoe UI", 10, QFont.Bold))
+        card_flip, fl_lay = self._card(self._t("trig_flip_title"))
         lbl_fl_d = QtWidgets.QLabel(self._t("trig_flip_sub"))
         lbl_fl_d.setObjectName("MutedText")
         lbl_fl_d.setWordWrap(True)
-        fl_lay.addWidget(lbl_fl)
         fl_lay.addWidget(lbl_fl_d)
 
         fk_row = QtWidgets.QHBoxLayout()
         fk_row.setSpacing(8)
         lbl_fk = QtWidgets.QLabel(self._t("trig_flip_key_lbl"))
-        lbl_fk.setFont(QFont("Segoe UI", 9.5, QFont.DemiBold))
+        lbl_fk.setObjectName("FieldTitle")
         fk_row.addWidget(lbl_fk)
+        fk_row.addStretch()
         self._flip_key = str(self.cfg.get("flip_key", "tab")).lower()
         self._flip_key_btns = {}
         for fkey, flbl in [("tab", "Tab"), ("space", "Space")]:
             fb = QtWidgets.QPushButton(flbl)
             fb.setCheckable(True)
             fb.setAutoDefault(False)
-            fb.setFocusPolicy(Qt.NoFocus)
+            fb.setFocusPolicy(Qt.TabFocus)
             fb.setCursor(Qt.PointingHandCursor)
             fb.setFixedHeight(32)
             fb.setMinimumWidth(70)
@@ -2510,68 +2277,92 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             fb.clicked.connect(lambda _c=False, k=fkey: self._select_flip_key(k))
             self._flip_key_btns[fkey] = fb
             fk_row.addWidget(fb)
-        fk_row.addStretch()
         fl_lay.addLayout(fk_row)
 
-        fw_row = QtWidgets.QHBoxLayout()
-        lbl_fw = QtWidgets.QLabel(self._t("trig_wheel_flip"))
-        lbl_fw.setFont(QFont("Segoe UI", 9.5, QFont.DemiBold))
-        self.chk_flip_wheel = ToggleSwitch(bool(self.cfg.get("flip_with_wheel", True)), self.palette, show_label=False)
-        self._toggle_switches.append(self.chk_flip_wheel)
-        self.chk_flip_wheel.toggled.connect(lambda _v: self._save_settings(silent=True))
-        fw_row.addWidget(lbl_fw)
-        fw_row.addStretch()
-        fw_row.addWidget(self.chk_flip_wheel)
-        fl_lay.addLayout(fw_row)
-        mlay.addWidget(card_flip)
+        wheel, self.chk_flip_wheel = self._make_toggle_block(
+            self._t("trig_wheel_flip"), bool(self.cfg.get("flip_with_wheel", True)),
+            on_toggle=lambda _v: self._save_settings(silent=True))
+        fl_lay.addLayout(wheel)
 
         # --- CARD 4: NEVER TRIGGER IN THESE APPS ---
-        card_excl = QtWidgets.QFrame()
-        card_excl.setObjectName("Card")
-        ex_lay = QtWidgets.QVBoxLayout(card_excl)
-        ex_lay.setContentsMargins(20, 18, 20, 18)
-        ex_lay.setSpacing(10)
-        lbl_ex = QtWidgets.QLabel(self._t("trig_excl_title"))
-        lbl_ex.setFont(QFont("Segoe UI", 10, QFont.Bold))
-        ex_lay.addWidget(lbl_ex)
-
-        self.ed_excl_app = QtWidgets.QLineEdit()
-        self.ed_excl_app.setPlaceholderText(self._t("trig_excl_ph"))
-        self.ed_excl_app.returnPressed.connect(self._add_excluded_app)
-        ex_lay.addWidget(self.ed_excl_app)
-
-        ex_btn_row = QtWidgets.QHBoxLayout()
-        ex_btn_row.setSpacing(8)
-        btn_ex_add = QtWidgets.QPushButton(self._t("trig_excl_add"))
-        btn_ex_add.setAutoDefault(False)
-        btn_ex_add.clicked.connect(self._add_excluded_app)
-        btn_ex_del = QtWidgets.QPushButton(self._t("trig_excl_del"))
-        btn_ex_del.setObjectName("GhostDangerBtn")
-        btn_ex_del.setAutoDefault(False)
-        btn_ex_del.clicked.connect(self._del_excluded_app)
-        ex_btn_row.addWidget(btn_ex_add)
-        ex_btn_row.addWidget(btn_ex_del)
-        ex_btn_row.addStretch()
-        ex_lay.addLayout(ex_btn_row)
-
-        self.lst_excluded = QtWidgets.QListWidget()
-        self.lst_excluded.setMaximumHeight(88)
-        for app_nm in self.cfg.get("excluded_apps", []):
-            self.lst_excluded.addItem(app_nm)
-        self.lst_excluded.setVisible(self.lst_excluded.count() > 0)
-        ex_lay.addWidget(self.lst_excluded)
-
+        card_excl, ex_lay = self._card(self._t("trig_excl_title"))
         lbl_ex_d = QtWidgets.QLabel(self._t("trig_excl_sub"))
         lbl_ex_d.setObjectName("MutedText")
         lbl_ex_d.setWordWrap(True)
         ex_lay.addWidget(lbl_ex_d)
-        mlay.addWidget(card_excl)
-        mlay.addStretch()
+        self.ed_excl_app = QtWidgets.QLineEdit()
+        self.ed_excl_app.setPlaceholderText(self._t("trig_excl_ph"))
+        self.ed_excl_app.returnPressed.connect(self._add_excluded_app)
+        add_row = QtWidgets.QHBoxLayout()
+        add_row.setSpacing(8)
+        btn_ex_add = QtWidgets.QPushButton(self._t("trig_excl_add"))
+        btn_ex_add.setAutoDefault(False)
+        btn_ex_add.clicked.connect(self._add_excluded_app)
+        add_row.addWidget(self.ed_excl_app, 1)
+        add_row.addWidget(btn_ex_add)
+        ex_lay.addLayout(add_row)
 
-        scroll.setWidget(cont)
-        vlay.addWidget(scroll, 1)
+        self.lst_excluded = QtWidgets.QListWidget()
+        self.lst_excluded.setAccessibleName(self._t("trig_excl_title"))
+        self.lst_excluded.setMinimumHeight(180)
+        for app_nm in self.cfg.get("excluded_apps", []):
+            self.lst_excluded.addItem(app_nm)
+        self.lst_excluded.setVisible(self.lst_excluded.count() > 0)
+        ex_lay.addWidget(self.lst_excluded)
+        self._btn_excl_del = QtWidgets.QPushButton(self._t("trig_excl_del"))
+        self._btn_excl_del.setObjectName("GhostDangerBtn")
+        self._btn_excl_del.setAutoDefault(False)
+        self._btn_excl_del.clicked.connect(self._del_excluded_app)
+        self._btn_excl_del.setVisible(self.lst_excluded.count() > 0)
+        ex_lay.addWidget(self._btn_excl_del, 0, Qt.AlignLeft)
+
+        # Two columns when there is room, one below the other otherwise (see eventFilter).
+        self._trigger_columns = QtWidgets.QBoxLayout(QtWidgets.QBoxLayout.LeftToRight)
+        self._trigger_columns.setSpacing(14)
+        for cards in ((card_pt, card_flip), (card_drag,)):
+            column = QtWidgets.QVBoxLayout()
+            column.setSpacing(14)
+            for card in cards:
+                column.addWidget(card)
+            column.addStretch()
+            self._trigger_columns.addLayout(column, 1)
+        self._add_tabbed_page(hdr_row, (
+            ("tab_open", "keyboard", [self._trigger_columns]), ("tab_except", "hide", [card_excl])))
         self._refresh_trigger_pills()
-        self.stack.addWidget(tab)
+
+    def _trigger_head(self, icon, title, sub, switch):
+        row = QtWidgets.QHBoxLayout()
+        row.setSpacing(12)
+        mark = QtWidgets.QLabel()
+        mark.setFixedSize(26, 26)
+        self._tinted_icons.append((mark, icon, 22))
+        mark.setPixmap(get_svg_pixmap(icon, self.palette["accentStrong"], 22))
+        row.addWidget(mark, 0, Qt.AlignTop)
+        text = QtWidgets.QVBoxLayout()
+        text.setSpacing(2)
+        for key, name in ((title, "SectionTitle"), (sub, "MutedText")):
+            label = QtWidgets.QLabel(self._t(key))
+            label.setObjectName(name)
+            label.setWordWrap(True)
+            text.addWidget(label)
+        row.addLayout(text, 1)
+        switch.setAccessibleName(self._t(title))
+        row.addWidget(switch, 0, Qt.AlignTop)
+        return row
+
+    def _keys_row(self, field, reset):
+        row = QtWidgets.QHBoxLayout()
+        row.setSpacing(6)
+        row.addWidget(field)
+        row.addStretch()
+        button = QtWidgets.QPushButton(self._t("trig_default"))
+        button.setObjectName("LinkBtn")
+        button.setAutoDefault(False)
+        button.setCursor(Qt.PointingHandCursor)
+        button.setToolTip(self._t("trig_reset_tip"))
+        button.clicked.connect(lambda _c=False: reset())
+        row.addWidget(button)
+        return row
 
     def _make_stretch_field(self, label_text, widget):
         box = QtWidgets.QVBoxLayout()
@@ -2608,7 +2399,9 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             self.ed_drag_hotkey.set_hotkey_text("+".join(drag_active))
             self.ed_drag_hotkey.set_suffix_badge("" if is_hold_mode else mouse_txt)
         if hasattr(self, "_cb_mouse1"):
-            self._cb_mouse1.setEnabled(not is_hold_mode)
+            # Show only what the chosen gesture uses.
+            self._drag_only.setVisible(not is_hold_mode)
+            self._hold_only.setVisible(is_hold_mode)
         if hasattr(self, "_flip_key_btns"):
             for fk, fb in self._flip_key_btns.items():
                 fb.setStyleSheet(active_css if fk == self._flip_key else idle_css)
@@ -2690,38 +2483,27 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         self._refresh_trigger_pills()
 
     # ------------------------------------------------------------------
-    # PAGE 3: TOOLBAR DONUT (3-column Filee Donut toolbar — real features only)
+    # PAGE 3: TOOLBAR DONUT (3-column Dropora Donut toolbar — real features only)
     # ------------------------------------------------------------------
     def _build_toolbar_page(self):
-        tab = QtWidgets.QWidget()
-        vlay = QtWidgets.QVBoxLayout(tab)
-        vlay.setContentsMargins(0, 0, 0, 0)
-        vlay.setSpacing(12)
-        vlay.addLayout(self._make_page_header(self._t("nav_toolbar")))
-
-        # Real Filee Classic profiles (ONLY profiles actually supported by profiles.py)
+        # Real Dropora profiles (ONLY profiles actually supported by profiles.py)
         self._tb_profiles = [
-            (self._t("prof_img"), sorted(ALL_IMAGE_EXTS), "sample.png", "cat_img"),
-            (self._t("prof_pdf"), sorted(PDF_EXTS), "sample.pdf", "cat_pdf"),
-            (self._t("prof_doc"), sorted(DOC_EXTS), "sample.docx", "cat_doc"),
-            (self._t("prof_sheet"), sorted(SHEET_EXTS), "sample.xlsx", "cat_doc"),
-            (self._t("prof_pres"), sorted(PRES_EXTS), "sample.pptx", "cat_doc"),
-            (self._t("prof_text"), sorted(TEXT_EXTS), "sample.txt", "cat_doc"),
-            (self._t("prof_data"), sorted(DATA_EXTS), "sample.json", "cat_doc"),
-            (self._t("prof_video"), sorted(VIDEO_EXTS), "sample.mp4", "cat_media"),
-            (self._t("prof_audio"), sorted(AUDIO_EXTS), "sample.mp3", "cat_media"),
-            (self._t("prof_sub"), sorted(SUBTITLE_EXTS), "sample.srt", "cat_media"),
-            (self._t("prof_svg"), sorted(SVG_EXTS), "sample.svg", "cat_img"),
-            (self._t("prof_arc"), sorted(ARCHIVE_EXTS), "sample.zip", "cat_arc"),
+            (self._t("prof_img"), sorted(ALL_IMAGE_EXTS), "sample.png"),
+            (self._t("prof_pdf"), sorted(PDF_EXTS), "sample.pdf"),
+            (self._t("prof_doc"), sorted(DOC_EXTS), "sample.docx"),
+            (self._t("prof_sheet"), sorted(SHEET_EXTS), "sample.xlsx"),
+            (self._t("prof_pres"), sorted(PRES_EXTS), "sample.pptx"),
+            (self._t("prof_text"), sorted(TEXT_EXTS), "sample.txt"),
+            (self._t("prof_data"), sorted(DATA_EXTS), "sample.json"),
+            (self._t("prof_video"), sorted(VIDEO_EXTS), "sample.mp4"),
+            (self._t("prof_audio"), sorted(AUDIO_EXTS), "sample.mp3"),
+            (self._t("prof_sub"), sorted(SUBTITLE_EXTS), "sample.srt"),
+            (self._t("prof_svg"), sorted(SVG_EXTS), "sample.svg"),
+            (self._t("prof_arc"), sorted(ARCHIVE_EXTS), "sample.zip"),
         ]
-        self._tb_selected_idx = 0
-        self._tb_face = "front"
-        self._tb_preset_cat = "cat_all"
-        self._tb_profile_btns = []
-        self._tb_cat_btns = {}
-
         # Build Edit Donut Size & Quality Dialog (keeps all sp_*/chk_* attributes live!)
         self._donut_size_dlg = QtWidgets.QDialog(self)
+        install_ambient(self._donut_size_dlg)
         self._donut_size_dlg.setWindowTitle(self._t("tb_dlg_title"))
         self._donut_size_dlg.setMinimumWidth(480)
         dl = QtWidgets.QVBoxLayout(self._donut_size_dlg)
@@ -2732,15 +2514,13 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         lbl_lk.setObjectName("SectionTitle")
         dl.addWidget(lbl_lk)
 
-        f_lk = QtWidgets.QFormLayout()
-        f_lk.setSpacing(8)
         self.sp_donut_size = QtWidgets.QSpinBox()
         self.sp_donut_size.setRange(130, 240)
         self.sp_donut_size.setSingleStep(5)
         self.sp_donut_size.setValue(int(self.cfg.get("donut_outer_radius", 190)))
         self.sp_donut_size.setSuffix(" px")
         self.sp_donut_size.valueChanged.connect(lambda _v: self._save_settings(silent=True))
-        f_lk.addRow(self._t("tb_dlg_radius"), self.sp_donut_size)
+        dl.addLayout(self._make_field_block(self._t("tb_dlg_radius"), self.sp_donut_size))
 
         self.sp_donut_hole = QtWidgets.QSpinBox()
         self.sp_donut_hole.setRange(25, 60)
@@ -2748,16 +2528,15 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         self.sp_donut_hole.setValue(int(self.cfg.get("donut_hole_ratio", 36)))
         self.sp_donut_hole.setSuffix(" %")
         self.sp_donut_hole.valueChanged.connect(lambda _v: self._save_settings(silent=True))
-        f_lk.addRow(self._t("tb_dlg_hole"), self.sp_donut_hole)
+        dl.addLayout(self._make_field_block(self._t("tb_dlg_hole"), self.sp_donut_hole))
 
         self.sp_donut_opacity = QtWidgets.QSpinBox()
         self.sp_donut_opacity.setRange(40, 100)
         self.sp_donut_opacity.setSingleStep(5)
-        self.sp_donut_opacity.setValue(int(self.cfg.get("donut_slice_opacity", 95)))
+        self.sp_donut_opacity.setValue(int(self.cfg.get("donut_slice_opacity", 99)))
         self.sp_donut_opacity.setSuffix(" %")
         self.sp_donut_opacity.valueChanged.connect(lambda _v: self._save_settings(silent=True))
-        f_lk.addRow(self._t("tb_dlg_opacity"), self.sp_donut_opacity)
-        dl.addLayout(f_lk)
+        dl.addLayout(self._make_field_block(self._t("tb_dlg_opacity"), self.sp_donut_opacity))
 
         bc, self.chk_donut_captions = self._make_toggle_block(
             self._t("tb_dlg_captions"),
@@ -2765,6 +2544,14 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             on_toggle=lambda _v: self._save_settings(silent=True),
         )
         dl.addLayout(bc)
+
+        dd, self.chk_donut_direct = self._make_toggle_block(
+            self._t("dn_direct"),
+            bool(self.cfg.get("donut_direct", False)),
+            self._t("dn_direct_sub"),
+            on_toggle=lambda _v: self._save_settings(silent=True),
+        )
+        dl.addLayout(dd)
 
         bb, self.chk_badge = self._make_toggle_block(
             self._t("tb_dlg_badge"),
@@ -2776,6 +2563,7 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
 
         lbl_q = QtWidgets.QLabel(self._t("tb_dlg_qual"))
         lbl_q.setObjectName("SectionTitle")
+        dl.addWidget(self._divider())
         dl.addWidget(lbl_q)
 
         bl, self.chk_lossless = self._make_toggle_block(
@@ -2785,29 +2573,26 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         )
         dl.addLayout(bl)
 
-        f_qual = QtWidgets.QFormLayout()
-        f_qual.setSpacing(8)
         self.sp_pdf_dpi = QtWidgets.QSpinBox()
-        self.sp_pdf_dpi.setRange(150, 600)
+        self.sp_pdf_dpi.setRange(72, 600)
         self.sp_pdf_dpi.setSingleStep(50)
         self.sp_pdf_dpi.setValue(int(self.cfg.get("pdf_dpi", 300)))
         self.sp_pdf_dpi.setSuffix(" DPI")
         self.sp_pdf_dpi.valueChanged.connect(lambda _v: self._save_settings(silent=True))
-        f_qual.addRow(self._t("tb_dlg_dpi"), self.sp_pdf_dpi)
+        dl.addLayout(self._make_field_block(self._t("tb_dlg_dpi"), self.sp_pdf_dpi))
 
         self.sp_jpg_q = QtWidgets.QSpinBox()
-        self.sp_jpg_q.setRange(70, 100)
+        self.sp_jpg_q.setRange(50, 100)
         self.sp_jpg_q.setValue(int(self.cfg.get("jpeg_quality", 98)))
         self.sp_jpg_q.setSuffix(" %")
         self.sp_jpg_q.valueChanged.connect(lambda _v: self._save_settings(silent=True))
-        f_qual.addRow(self._t("tb_dlg_jpgq"), self.sp_jpg_q)
+        dl.addLayout(self._make_field_block(self._t("tb_dlg_jpgq"), self.sp_jpg_q))
 
         self.sp_crf = QtWidgets.QSpinBox()
-        self.sp_crf.setRange(14, 28)
+        self.sp_crf.setRange(10, 35)
         self.sp_crf.setValue(int(self.cfg.get("video_crf", 18)))
         self.sp_crf.valueChanged.connect(lambda _v: self._save_settings(silent=True))
-        f_qual.addRow(self._t("tb_dlg_crf"), self.sp_crf)
-        dl.addLayout(f_qual)
+        dl.addLayout(self._make_field_block(self._t("tb_dlg_crf"), self.sp_crf))
 
         bs, self.chk_sub444 = self._make_toggle_block(
             self._t("tb_dlg_sub444"),
@@ -2816,671 +2601,299 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         )
         dl.addLayout(bs)
 
+        for box in (self.sp_donut_size, self.sp_donut_hole, self.sp_donut_opacity, self.sp_pdf_dpi, self.sp_jpg_q, self.sp_crf):
+            box.setFixedWidth(130)
+
         btn_dlg_ok = QtWidgets.QPushButton(self._t("tb_dlg_done"))
         btn_dlg_ok.setObjectName("PrimaryBtn")
         btn_dlg_ok.clicked.connect(self._donut_size_dlg.accept)
         dl.addWidget(btn_dlg_ok, 0, Qt.AlignRight)
 
-        # --- MAIN 3-COLUMN LAYOUT (matching Donut toolbar screenshots) ---
-        cols = QtWidgets.QHBoxLayout()
-        cols.setSpacing(14)
-
-        # === COLUMN 1: 1. Pilih profil ===
-        col1 = QtWidgets.QVBoxLayout()
-        col1.setSpacing(8)
-        lbl_c1 = QtWidgets.QLabel(self._t("tb_col1"))
-        lbl_c1.setObjectName("MutedText")
-        col1.addWidget(lbl_c1)
-
-        self._ed_prof_search = QtWidgets.QLineEdit()
-        self._ed_prof_search.setPlaceholderText(self._t("tb_search_prof"))
-        self._ed_prof_search.textChanged.connect(self._refresh_tb_profile_list)
-        col1.addWidget(self._ed_prof_search)
-
-        prof_scroll = _SmoothScrollArea(self)
-        prof_scroll.setWidgetResizable(True)
-        prof_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        prof_scroll.setFixedWidth(200)
-        prof_cont = QtWidgets.QWidget()
-        self._tb_prof_lay = QtWidgets.QVBoxLayout(prof_cont)
-        self._tb_prof_lay.setContentsMargins(0, 0, 4, 0)
-        self._tb_prof_lay.setSpacing(3)
-        prof_scroll.setWidget(prof_cont)
-        col1.addWidget(prof_scroll, 1)
-        cols.addLayout(col1)
-
-        # === COLUMN 2: 2. Atur preset ===
-        col2 = QtWidgets.QVBoxLayout()
-        col2.setSpacing(8)
-        lbl_c2 = QtWidgets.QLabel(self._t("tb_col2"))
-        lbl_c2.setObjectName("MutedText")
-        col2.addWidget(lbl_c2)
-
-        c2_scroll = _SmoothScrollArea(self)
-        c2_scroll.setWidgetResizable(True)
-        c2_cont = QtWidgets.QWidget()
-        c2_lay = QtWidgets.QVBoxLayout(c2_cont)
-        c2_lay.setContentsMargins(0, 0, 6, 8)
-        c2_lay.setSpacing(12)
-
-        # Card 2A: Front/Back toggle + Radial Donut Preview + Edit Donut Size button
-        card_wheel = QtWidgets.QFrame()
-        card_wheel.setObjectName("Card")
-        cw_lay = QtWidgets.QVBoxLayout(card_wheel)
-        cw_lay.setContentsMargins(16, 16, 16, 16)
-        cw_lay.setSpacing(8)
-
-        face_row = QtWidgets.QHBoxLayout()
-        face_row.addStretch()
-        face_pill = QtWidgets.QFrame()
-        face_pill.setStyleSheet(
-            "background-color: {surfaceAlt}; border-radius: 14px; padding: 2px;".format(**self.palette)
-        )
-        fp_lay = QtWidgets.QHBoxLayout(face_pill)
-        fp_lay.setContentsMargins(3, 3, 3, 3)
-        fp_lay.setSpacing(4)
-        self._btn_face_front = QtWidgets.QPushButton(self._t("tb_front"))
-        self._btn_face_front.setCursor(Qt.PointingHandCursor)
-        self._btn_face_front.clicked.connect(lambda: self._set_tb_face("front"))
-        self._btn_face_back = QtWidgets.QPushButton(self._t("tb_back"))
-        self._btn_face_back.setCursor(Qt.PointingHandCursor)
-        self._btn_face_back.clicked.connect(lambda: self._set_tb_face("back"))
-        fp_lay.addWidget(self._btn_face_front)
-        fp_lay.addWidget(self._btn_face_back)
-        face_row.addWidget(face_pill)
-        face_row.addStretch()
-        cw_lay.addLayout(face_row)
-
-        lbl_flip_hint = QtWidgets.QLabel(self._t("tb_flip_hint"))
-        lbl_flip_hint.setObjectName("MutedText")
-        lbl_flip_hint.setAlignment(Qt.AlignCenter)
-        cw_lay.addWidget(lbl_flip_hint)
-
-        self._donut_preview = _DonutPreviewCanvas(self.palette)
-        cw_lay.addWidget(self._donut_preview)
-
-        self._btn_edit_size = QtWidgets.QPushButton("  " + self._t("tb_edit_size"))
-        self._btn_edit_size.setIcon(get_svg_icon("donut", self.palette.get("text", "#F1EFE8"), 15))
-        self._btn_edit_size.setCursor(Qt.PointingHandCursor)
-        self._btn_edit_size.clicked.connect(self._donut_size_dlg.exec_)
-        cw_lay.addWidget(self._btn_edit_size, 0, Qt.AlignCenter)
-        c2_lay.addWidget(card_wheel)
-
-        # Card 2B: Name + Extensions used by this profile
-        card_ext = QtWidgets.QFrame()
-        card_ext.setObjectName("Card")
-        ce_lay = QtWidgets.QVBoxLayout(card_ext)
-        ce_lay.setContentsMargins(16, 14, 16, 14)
-        ce_lay.setSpacing(10)
-
-        lbl_nm = QtWidgets.QLabel(self._t("tb_name"))
-        lbl_nm.setObjectName("MutedText")
-        self._ed_prof_name = QtWidgets.QLineEdit(self._t("prof_img"))
-        self._ed_prof_name.setReadOnly(True)
-        ce_lay.addWidget(lbl_nm)
-        ce_lay.addWidget(self._ed_prof_name)
-
-        lbl_ex_t = QtWidgets.QLabel(self._t("tb_exts"))
-        lbl_ex_t.setObjectName("MutedText")
-        ce_lay.addWidget(lbl_ex_t)
-
-        ext_box = QtWidgets.QFrame()
-        ext_box.setStyleSheet(
-            "background-color: {page}; border: 1px solid {border}; border-radius: 10px;".format(**self.palette)
-        )
-        self._tb_ext_grid = QtWidgets.QGridLayout(ext_box)
-        self._tb_ext_grid.setContentsMargins(10, 10, 10, 10)
-        self._tb_ext_grid.setSpacing(6)
-        ce_lay.addWidget(ext_box)
-        c2_lay.addWidget(card_ext)
-        c2_lay.addStretch()
-
-        c2_scroll.setWidget(c2_cont)
-        col2.addWidget(c2_scroll, 1)
-        cols.addLayout(col2, 1)
-
-        # === COLUMN 3: Preset tersedia ===
-        col3 = QtWidgets.QVBoxLayout()
-        col3.setSpacing(8)
-        lbl_c3 = QtWidgets.QLabel(self._t("tb_col3"))
-        lbl_c3.setObjectName("MutedText")
-        col3.addWidget(lbl_c3)
-
-        top_btns = QtWidgets.QHBoxLayout()
-        top_btns.setSpacing(6)
-        self.btn_preset = QtWidgets.QPushButton("  " + self._t("tb_btn_preset"))
-        self.btn_preset.setCursor(Qt.PointingHandCursor)
-        self.btn_preset.clicked.connect(self._open_preset_editor)
-        self.btn_qr = QtWidgets.QPushButton("  " + self._t("tb_btn_qr"))
-        self.btn_qr.setCursor(Qt.PointingHandCursor)
-        self.btn_qr.clicked.connect(self._open_filee_connect)
-        top_btns.addWidget(self.btn_preset)
-        top_btns.addWidget(self.btn_qr)
-        col3.addLayout(top_btns)
-
-        self._ed_preset_search = QtWidgets.QLineEdit()
-        self._ed_preset_search.setPlaceholderText(self._t("tb_search_preset"))
-        self._ed_preset_search.textChanged.connect(self._refresh_tb_presets_list)
-        col3.addWidget(self._ed_preset_search)
-
-        # Category filter pills (strictly real categories!)
-        cat_grid = QtWidgets.QGridLayout()
-        cat_grid.setSpacing(5)
-        for ci, ckey in enumerate(["cat_all", "cat_img", "cat_pdf", "cat_doc", "cat_media", "cat_arc"]):
-            cb = QtWidgets.QPushButton(self._t(ckey))
-            cb.setAutoDefault(False)
-            cb.setFocusPolicy(Qt.NoFocus)
-            cb.setCursor(Qt.PointingHandCursor)
-            cb.setFixedHeight(26)
-            cb.clicked.connect(lambda _c=False, cn=ckey: self._set_tb_preset_cat(cn))
-            self._tb_cat_btns[ckey] = cb
-            cat_grid.addWidget(cb, ci // 3, ci % 3)
-        col3.addLayout(cat_grid)
-
-        card_pr = QtWidgets.QFrame()
-        card_pr.setObjectName("Card")
-        cpr_lay = QtWidgets.QVBoxLayout(card_pr)
-        cpr_lay.setContentsMargins(8, 8, 8, 8)
-        pr_scroll = _SmoothScrollArea(self)
-        pr_scroll.setWidgetResizable(True)
-        pr_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        pr_scroll.setFixedWidth(240)
-        pr_cont = QtWidgets.QWidget()
-        self._tb_presets_lay = QtWidgets.QVBoxLayout(pr_cont)
-        self._tb_presets_lay.setContentsMargins(2, 2, 4, 2)
-        self._tb_presets_lay.setSpacing(6)
-        pr_scroll.setWidget(pr_cont)
-        cpr_lay.addWidget(pr_scroll)
-        col3.addWidget(card_pr, 1)
-        cols.addLayout(col3)
-
-        vlay.addLayout(cols, 1)
+        icons = ("image", "pdf", "file", "table", "slides", "text", "braces", "video", "music", "captions", "vector", "archive")
+        self.donut_page = DonutPage(
+            self._t, self.palette, self._lang, self._make_page_header(self._t("nav_toolbar"), self._t("hd_toolbar")),
+            [entry + (icon,) for entry, icon in zip(self._tb_profiles, icons)])
+        self.donut_page.arrange_button.clicked.connect(self._arrange_menu)
+        self.donut_page.look_button.clicked.connect(self._donut_size_dlg.exec_)
+        self.donut_page.disabled_changed.connect(self._set_disabled_actions)
         self._refresh_toolbar_page()
-        self.stack.addWidget(tab)
+        self.stack.addWidget(self.donut_page)
 
-    def _get_profile_front_back(self, sample_name):
-        dis = set(self.cfg.get("disabled_actions", []))
-        _cat, chapters = classify_files_chapters([sample_name], disabled_actions=dis, assume_exists=True, language=self._lang) if "assume_exists" in classify_files_chapters.__code__.co_varnames else ("", [])
-        if not chapters:
-            # Build front/back directly from ALL_PRESET_ACTIONS matched to sample_name ext
-            ext = os.path.splitext(sample_name)[1].lower()
-            front, back = [], []
-            for aid, lbl, cat in preset_actions_for_language(self._lang):
-                if aid in dis:
-                    continue
-                if ext in PDF_EXTS and cat in ("PDF", "PDF Tools", "Kompres"):
-                    (front if cat == "PDF" else back).append({"id": aid, "label": lbl.replace("PDF -> ", "")})
-                elif ext in ALL_IMAGE_EXTS and cat in ("Gambar", "Edit Gambar"):
-                    (front if cat == "Gambar" else back).append({"id": aid, "label": lbl.replace("Gambar -> ", "")})
-                elif ext in (DOC_EXTS | SHEET_EXTS | PRES_EXTS | TEXT_EXTS | DATA_EXTS) and cat in ("Office", "Dokumen", "PDF"):
-                    if "pdf_to" not in aid:
-                        front.append({"id": aid, "label": lbl})
-                elif ext in (VIDEO_EXTS | AUDIO_EXTS | SUBTITLE_EXTS) and cat in ("Video", "Audio", "Media"):
-                    front.append({"id": aid, "label": lbl})
-                elif ext in ARCHIVE_EXTS and cat in ("Arsip", "Kompres"):
-                    front.append({"id": aid, "label": lbl})
-                elif ext in SVG_EXTS and cat in ("Gambar", "Vektor"):
-                    front.append({"id": aid, "label": lbl.replace("Gambar -> ", "")})
-                elif cat in ("Arsip", "Berbagi"):
-                    back.append({"id": aid, "label": lbl})
-            if not front and not back:
-                for aid, lbl, cat in preset_actions_for_language(self._lang):
-                    if aid not in dis and cat in ("Arsip", "Berbagi"):
-                        front.append({"id": aid, "label": lbl})
-            return front[:12], back[:12]
-        front = list(chapters[0].get("children", [])) if chapters else []
-        back = []
-        for ch in chapters[1:]:
-            back.extend(ch.get("children", []))
-        return front[:12], back[:12]
-
-    def _set_tb_profile(self, idx):
-        self._tb_selected_idx = idx
-        self._refresh_toolbar_page()
-
-    def _set_tb_face(self, face):
-        self._tb_face = face
-        self._refresh_toolbar_page()
-
-    def _set_tb_preset_cat(self, cat):
-        self._tb_preset_cat = cat
-        self._refresh_tb_presets_list()
-
-    def _toggle_preset_action(self, aid):
-        dis = list(self.cfg.get("disabled_actions", []))
-        if aid in dis:
-            dis.remove(aid)
-        else:
-            dis.append(aid)
-        self.cfg["disabled_actions"] = dis
+    def _set_disabled_actions(self, disabled):
+        self.cfg["disabled_actions"] = disabled
         self._save_settings(silent=True)
-        self._refresh_toolbar_page()
-
-    def _refresh_tb_profile_list(self):
-        if not hasattr(self, "_tb_prof_lay"):
-            return
-        while self._tb_prof_lay.count():
-            it = self._tb_prof_lay.takeAt(0)
-            w = it.widget()
-            if w is not None:
-                w.hide()
-                w.setParent(None)
-                w.deleteLater()
-        q = self._ed_prof_search.text().strip().lower()
-        pal = self.palette
-        for idx, (pname, _exts, sample_nm, _grp) in enumerate(self._tb_profiles):
-            if q and q not in pname.lower():
-                continue
-            fr, bk = self._get_profile_front_back(sample_nm)
-            sel = (idx == self._tb_selected_idx)
-            row_btn = QtWidgets.QPushButton()
-            row_btn.setCursor(Qt.PointingHandCursor)
-            row_btn.setFixedHeight(34)
-            row_btn.setStyleSheet(
-                "QPushButton {{ background-color: {bg}; color: {fg}; border: none; border-radius: 8px; "
-                "text-align: left; padding: 0 10px; font-weight: {fw}; }}"
-                "QPushButton:hover {{ background-color: {hov}; }}".format(
-                    bg=pal["accentSoft"] if sel else "transparent",
-                    fg=pal["text"],
-                    fw="bold" if sel else "500",
-                    hov=pal["accentSoft"] if sel else pal["surfaceAlt"],
-                )
-            )
-            rl = QtWidgets.QHBoxLayout(row_btn)
-            rl.setContentsMargins(10, 0, 8, 0)
-            lbl_n = QtWidgets.QLabel(pname)
-            lbl_n.setStyleSheet("background: transparent; font-weight: {0};".format("bold" if sel else "500"))
-            lbl_c = QtWidgets.QLabel("{0} · {1}".format(len(fr), len(bk)) if bk else str(len(fr)))
-            lbl_c.setStyleSheet(
-                "background-color: {bg}; color: {fg}; border-radius: 9px; padding: 1px 7px; font-size: 8pt;".format(
-                    bg=pal["surfaceAlt"], fg=pal["textSecondary"]
-                )
-            )
-            rl.addWidget(lbl_n)
-            rl.addStretch()
-            rl.addWidget(lbl_c)
-            row_btn.clicked.connect(lambda _c=False, i=idx: self._set_tb_profile(i))
-            self._tb_prof_lay.addWidget(row_btn)
-        self._tb_prof_lay.addStretch()
-
-    def _refresh_tb_presets_list(self):
-        if not hasattr(self, "_tb_presets_lay"):
-            return
-        pal = self.palette
-        for cname, cb in self._tb_cat_btns.items():
-            sel = (cname == self._tb_preset_cat)
-            cb.setStyleSheet(
-                "QPushButton {{ background-color: {bg}; color: {fg}; border: none; border-radius: 12px; "
-                "font-size: 8pt; font-weight: {fw}; padding: 2px 8px; }}".format(
-                    bg=pal["accent"] if sel else pal["surfaceAlt"],
-                    fg=_contrast_text_for(pal["accent"]) if sel else pal["textSecondary"],
-                    fw="bold" if sel else "500",
-                )
-            )
-        while self._tb_presets_lay.count():
-            it = self._tb_presets_lay.takeAt(0)
-            w = it.widget()
-            if w is not None:
-                w.hide()
-                w.setParent(None)
-                w.deleteLater()
-        q = self._ed_preset_search.text().strip().lower()
-        dis = set(self.cfg.get("disabled_actions", []))
-        cat_map = {
-            "cat_img": ("Gambar", "Edit Gambar", "Vektor"),
-            "cat_pdf": ("PDF", "PDF Tools", "Kompres"),
-            "cat_doc": ("Office", "Dokumen"),
-            "cat_media": ("Video", "Audio", "Media"),
-            "cat_arc": ("Arsip", "Berbagi", "Kompres"),
-        }
-        allowed_cats = cat_map.get(self._tb_preset_cat)
-        for aid, lbl, cat in preset_actions_for_language(self._lang):
-            if allowed_cats and cat not in allowed_cats:
-                continue
-            if q and q not in (lbl + " " + cat).lower():
-                continue
-            enabled = (aid not in dis)
-            short_lbl = lbl if len(lbl) <= 24 else (lbl[:23] + "…")
-            b = QtWidgets.QPushButton(short_lbl)
-            b.setMaximumWidth(218)
-            b.setAutoDefault(False)
-            b.setFocusPolicy(Qt.NoFocus)
-            b.setCursor(Qt.PointingHandCursor)
-            b.setToolTip(self._t("tb_preset_tip").format(lbl, cat))
-            b.setStyleSheet(
-                "QPushButton {{ background-color: {bg}; color: {fg}; border: 1px solid {bd}; "
-                "border-radius: 11px; text-align: left; padding: 6px 12px; font-size: 8.5pt; font-weight: {fw}; }}"
-                "QPushButton:hover {{ border-color: {acc}; }}".format(
-                    bg=pal["surfaceAlt"] if enabled else "transparent",
-                    fg=pal["text"] if enabled else pal["textSecondary"],
-                    bd=pal["border"] if enabled else pal["surfaceAlt"],
-                    fw="600" if enabled else "400",
-                    acc=pal["accent"],
-                )
-            )
-            b.clicked.connect(lambda _c=False, a=aid: self._toggle_preset_action(a))
-            self._tb_presets_lay.addWidget(b)
-        self._tb_presets_lay.addStretch()
 
     def _refresh_toolbar_page(self):
-        if not hasattr(self, "_tb_profiles"):
-            return
-        pal = self.palette
-        pname, exts, sample_nm, _grp = self._tb_profiles[self._tb_selected_idx]
-        fr, bk = self._get_profile_front_back(sample_nm)
-        self._btn_face_front.setText("{0}  {1}".format(self._t("tb_front"), len(fr)))
-        self._btn_face_back.setText("{0}  {1}".format(self._t("tb_back"), len(bk)))
-        for btn, is_sel in [(self._btn_face_front, self._tb_face == "front"), (self._btn_face_back, self._tb_face == "back")]:
-            btn.setStyleSheet(
-                "QPushButton {{ background-color: {bg}; color: {fg}; border: none; "
-                "border-radius: 11px; padding: 5px 16px; font-weight: bold; font-size: 9pt; }}".format(
-                    bg=pal["accent"] if is_sel else "transparent",
-                    fg=_contrast_text_for(pal["accent"]) if is_sel else pal["textSecondary"],
-                )
-            )
-        self._donut_preview.update_palette(pal)
-        self._donut_preview.set_data(pname, fr if self._tb_face == "front" else bk)
-        self._btn_edit_size.setIcon(get_svg_icon("donut", pal.get("text", "#F1EFE8"), 15))
-        self._ed_prof_name.setText(pname)
-
-        # Populate real extension chips
-        while self._tb_ext_grid.count():
-            it = self._tb_ext_grid.takeAt(0)
-            w = it.widget()
-            if w is not None:
-                w.hide()
-                w.setParent(None)
-                w.deleteLater()
-        for ei, ext in enumerate(exts):
-            chip = QtWidgets.QLabel(ext)
-            chip.setAlignment(Qt.AlignCenter)
-            chip.setStyleSheet(
-                "background-color: {surfaceAlt}; color: {text}; border-radius: 9px; "
-                "padding: 3px 9px; font-size: 8.5pt;".format(**pal)
-            )
-            self._tb_ext_grid.addWidget(chip, ei // 4, ei % 4)
-
-        self._refresh_tb_profile_list()
-        self._refresh_tb_presets_list()
+        self.donut_page.set_state(self.cfg.get("disabled_actions"), self.cfg.get("menu_order"))
 
     # ------------------------------------------------------------------
-    # PAGE 4: WATCH FOLDERS (Screenshot 1 — clean minimal Filee Watch folders)
+    # PAGE 4: WATCH FOLDERS (Screenshot 1 — clean minimal Dropora Watch folders)
     # ------------------------------------------------------------------
     def _build_watch_tab(self):
         tab = QtWidgets.QWidget()
         lay = QtWidgets.QVBoxLayout(tab)
         lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(14)
-
-        lay.addLayout(self._make_page_header(self._t("nav_watch")))
-
-        lbl_sub = QtWidgets.QLabel(self._t("wf_sub"))
-        lbl_sub.setObjectName("MutedText")
-        lbl_sub.setWordWrap(True)
-        lay.addWidget(lbl_sub)
-
-        btn_add = QtWidgets.QPushButton(self._t("wf_add"))
-        btn_add.setObjectName("PrimaryBtn")
-        btn_add.setCursor(Qt.PointingHandCursor)
-        btn_add.clicked.connect(self._open_add_watch_dialog)
-        lay.addWidget(btn_add, 0, Qt.AlignLeft)
-
-        scroll = _SmoothScrollArea(self)
-        scroll.setWidgetResizable(True)
-        cont = QtWidgets.QWidget()
-        self._wf_cards_lay = QtWidgets.QVBoxLayout(cont)
-        self._wf_cards_lay.setContentsMargins(0, 4, 8, 8)
-        self._wf_cards_lay.setSpacing(10)
-        scroll.setWidget(cont)
-        lay.addWidget(scroll, 1)
-
-        # Hidden backward-compatible widgets kept synced for tests
-        self.lst_watch = QtWidgets.QListWidget()
-        self.lst_watch.setVisible(False)
-        self.ed_wdir = QtWidgets.QLineEdit()
-        self.ed_wdir.setVisible(False)
-        self.cb_waction = QtWidgets.QComboBox()
-        if self._lang == "en":
-            self.cb_waction.addItems([
-                "img_png (Image -> PNG Lossless)",
-                "img_jpg (Image -> JPG 98%)",
-                "img_pdf (Image -> Full-Res PDF)",
-                "pdf_to_png (PDF -> PNG 300 DPI)",
-                "office_pdf (Office -> Lossless PDF)",
-                "media_mp4 (Video -> MP4 HQ)",
-                "media_mp3 (Media -> MP3 320k)",
-            ])
-        else:
-            self.cb_waction.addItems([
-                "img_png (Gambar -> PNG Lossless)",
-                "img_jpg (Gambar -> JPG 98%)",
-                "img_pdf (Gambar -> PDF Resolusi Penuh)",
-                "pdf_to_png (PDF -> PNG 300 DPI)",
-                "office_pdf (Office -> PDF Lossless)",
-                "media_mp4 (Video -> MP4 HQ)",
-                "media_mp3 (Media -> MP3 320k)",
-            ])
-        self.cb_waction.setVisible(False)
-
+        lay.setSpacing(12)
+        head = QtWidgets.QHBoxLayout()
+        head.addLayout(self._make_page_header(self._t("nav_watch"), self._t("wf_sub")), 1)
+        self._btn_watch_add = QtWidgets.QPushButton("  " + self._t("wf_add"))
+        self._btn_watch_add.setObjectName("PrimaryBtn")
+        self._btn_watch_add.setCursor(Qt.PointingHandCursor)
+        self._btn_watch_add.clicked.connect(self._open_add_watch_dialog)
+        head.addWidget(self._btn_watch_add, 0, Qt.AlignTop)
+        lay.addLayout(head)
+        self._watch_box = QtWidgets.QVBoxLayout()
+        self._watch_box.setSpacing(10)
+        lay.addWidget(self._scroll_section([self._watch_box]), 1)
         self.stack.addWidget(tab)
         self._refresh_watch_list()
 
     def _open_add_watch_dialog(self):
         dlg = QtWidgets.QDialog(self)
-        dlg.setWindowTitle(self._t("wf_add").replace("+ ", ""))
-        dlg.setMinimumWidth(460)
-        dl = QtWidgets.QVBoxLayout(dlg)
-        dl.setContentsMargins(20, 18, 20, 18)
-        dl.setSpacing(12)
+        dlg.setWindowTitle(self._t("wf_add"))
+        dlg.setMinimumWidth(480)
+        install_ambient(dlg)
+        form = QtWidgets.QVBoxLayout(dlg)
+        form.setContentsMargins(20, 18, 20, 18)
+        form.setSpacing(14)
+        folder = QtWidgets.QLineEdit()
+        folder.setPlaceholderText("C:\\Users\\...\\Downloads")
+        folder.setAccessibleName(self._t("wf_step1"))
+        browse = QtWidgets.QPushButton(self._t("gen_browse"))
 
-        ed = QtWidgets.QLineEdit()
-        ed.setPlaceholderText("C:\\Users\\...\\Downloads")
-        btn_b = QtWidgets.QPushButton(self._t("gen_browse"))
+        def pick():
+            path = QtWidgets.QFileDialog.getExistingDirectory(dlg, self._t("nav_watch"), folder.text())
+            if path:
+                folder.setText(QtCore.QDir.toNativeSeparators(path))
+        browse.clicked.connect(pick)
+        row = QtWidgets.QWidget()
+        line = QtWidgets.QHBoxLayout(row)
+        line.setContentsMargins(0, 0, 0, 0)
+        line.addWidget(folder, 1)
+        line.addWidget(browse)
+        action = QtWidgets.QComboBox()
+        for name in WATCH_ACTIONS:
+            action.addItem(self._action_label(name), name)
+        filters = QtWidgets.QLineEdit()
+        filters.setPlaceholderText(self._t("wf_ext_ph"))
+        for key, widget in (("wf_step1", row), ("wf_step2", action), ("wf_ext_lbl", filters)):
+            form.addLayout(self._make_stretch_field(self._t(key), widget))
+        problem = QtWidgets.QLabel(self._t("wf_bad_folder"))
+        problem.setStyleSheet("color: {0};".format(self.palette["danger"]))
+        problem.hide()
+        form.addWidget(problem)
 
-        def _pick():
-            d = QtWidgets.QFileDialog.getExistingDirectory(dlg, self._t("nav_watch"))
-            if d:
-                ed.setText(d)
-
-        btn_b.clicked.connect(_pick)
-        r1 = QtWidgets.QHBoxLayout()
-        r1.addWidget(ed, 1)
-        r1.addWidget(btn_b)
-        dl.addWidget(QtWidgets.QLabel(ui_text("Folder:", self._lang)))
-        dl.addLayout(r1)
-
-        cb = QtWidgets.QComboBox()
-        for i in range(self.cb_waction.count()):
-            cb.addItem(self.cb_waction.itemText(i))
-        dl.addWidget(QtWidgets.QLabel(self._t("wf_action_lbl")))
-        dl.addWidget(cb)
-
-        ed_ext = QtWidgets.QLineEdit()
-        ed_ext.setPlaceholderText(self._t("wf_ext_ph"))
-        dl.addWidget(QtWidgets.QLabel(self._t("wf_ext_lbl")))
-        dl.addWidget(ed_ext)
-
-        br = QtWidgets.QHBoxLayout()
-        br.addStretch()
-        bc = QtWidgets.QPushButton(self._t("th_cancel"))
-        bc.clicked.connect(dlg.reject)
-        bs = QtWidgets.QPushButton(self._t("th_save"))
-        bs.setObjectName("PrimaryBtn")
-        bs.clicked.connect(dlg.accept)
-        br.addWidget(bc)
-        br.addWidget(bs)
-        dl.addLayout(br)
-
+        def accept():
+            if os.path.isdir(folder.text().strip()):
+                dlg.accept()
+            else:
+                problem.show()
+                folder.setFocus()
+        folder.textChanged.connect(problem.hide)
+        buttons = QtWidgets.QHBoxLayout()
+        buttons.addStretch()
+        cancel = QtWidgets.QPushButton(self._t("th_cancel"))
+        cancel.setAutoDefault(False)
+        cancel.clicked.connect(dlg.reject)
+        save = QtWidgets.QPushButton(self._t("th_save"))
+        save.setObjectName("PrimaryBtn")
+        save.setDefault(True)
+        save.clicked.connect(accept)
+        buttons.addWidget(cancel)
+        buttons.addWidget(save)
+        form.addLayout(buttons)
         if dlg.exec_() == QtWidgets.QDialog.Accepted:
-            d = ed.text().strip()
-            if d and os.path.isdir(d):
-                aid = cb.currentText().split(" ")[0].strip()
-                ext_f = ed_ext.text().strip()
-                rules = list(self.cfg.get("watch_folders", []))
-                rules.append({"folder": d, "action": aid, "enabled": True, "extensions": ext_f})
-                self.cfg["watch_folders"] = rules
-                self._refresh_watch_list()
-                self.settings_saved.emit(dict(self.cfg))
+            self._set_watch_rules(list(self.cfg.get("watch_folders", [])) + [{
+                "folder": folder.text().strip(), "action": action.currentData(), "enabled": True,
+                "extensions": filters.text().strip()}])
 
-    def _browse_watch_dir(self):
-        d = QtWidgets.QFileDialog.getExistingDirectory(self, self._t("nav_watch"))
-        if d:
-            self.ed_wdir.setText(d)
-
-    def _refresh_watch_list(self):
-        self.lst_watch.clear()
-        while self._wf_cards_lay.count():
-            it = self._wf_cards_lay.takeAt(0)
-            w = it.widget()
-            if w is not None:
-                w.hide()
-                w.setParent(None)
-                w.deleteLater()
-
-        rules = self.cfg.get("watch_folders", [])
-        if not rules:
-            emp = QtWidgets.QLabel(self._t("wf_empty"))
-            emp.setObjectName("MutedText")
-            self._wf_cards_lay.addWidget(emp)
-            self._wf_cards_lay.addStretch()
-            return
-
-        for idx, rule in enumerate(rules):
-            folder = rule.get("folder", "")
-            act = rule.get("action", "")
-            enabled = bool(rule.get("enabled", True))
-            ext_f = str(rule.get("extensions", "") or "").strip()
-            self.lst_watch.addItem("{0}  --->  [{1}]".format(folder, act))
-            card = QtWidgets.QFrame()
-            card.setObjectName("Card")
-            row = QtWidgets.QHBoxLayout(card)
-            row.setContentsMargins(18, 14, 18, 14)
-            row.setSpacing(12)
-            col = QtWidgets.QVBoxLayout()
-            col.setSpacing(2)
-            lf = QtWidgets.QLabel(folder)
-            lf.setFont(QFont("Segoe UI", 9.5, QFont.Bold))
-            lf.setWordWrap(True)
-            status_txt = self._t("wf_active") if enabled else self._t("wf_paused")
-            ext_txt = ext_f if ext_f else self._t("wf_ext_all")
-            la = QtWidgets.QLabel("{0}{1}  •  {2}{3}  •  {4}".format(
-                self._t("wf_action_prefix"), act, self._t("wf_ext_prefix"), ext_txt, status_txt
-            ))
-            la.setObjectName("MutedText")
-            col.addWidget(lf)
-            col.addWidget(la)
-            row.addLayout(col, 1)
-            sw_rule = ToggleSwitch(self.palette, checked=enabled, show_label=False)
-            sw_rule.toggled.connect(lambda chk, i=idx: self._toggle_watch_rule_idx(i, chk))
-            row.addWidget(sw_rule)
-            btn_rm = QtWidgets.QPushButton(self._t("wf_remove"))
-            btn_rm.setObjectName("GhostDangerBtn")
-            btn_rm.clicked.connect(lambda _c=False, i=idx: self._del_watch_rule_idx(i))
-            row.addWidget(btn_rm)
-            self._wf_cards_lay.addWidget(card)
-        self._wf_cards_lay.addStretch()
-
-    def _toggle_watch_rule_idx(self, idx, enabled):
-        rules = list(self.cfg.get("watch_folders", []))
-        if 0 <= idx < len(rules):
-            r = dict(rules[idx])
-            r["enabled"] = bool(enabled)
-            rules[idx] = r
-            self.cfg["watch_folders"] = rules
-            self._refresh_watch_list()
-            self.settings_saved.emit(dict(self.cfg))
-
-    def _add_watch_rule(self):
-        d = self.ed_wdir.text().strip()
-        if not d or not os.path.isdir(d):
-            return
-        aid = self.cb_waction.currentText().split(" ")[0].strip()
-        rules = list(self.cfg.get("watch_folders", []))
-        rules.append({"folder": d, "action": aid, "enabled": True})
+    def _set_watch_rules(self, rules):
         self.cfg["watch_folders"] = rules
         self._refresh_watch_list()
-        self.ed_wdir.clear()
         self.settings_saved.emit(dict(self.cfg))
 
-    def _del_watch_rule_idx(self, idx):
-        rules = list(self.cfg.get("watch_folders", []))
-        if 0 <= idx < len(rules):
-            rules.pop(idx)
-            self.cfg["watch_folders"] = rules
-            self._refresh_watch_list()
-            self.settings_saved.emit(dict(self.cfg))
+    def _refresh_watch_list(self):
+        self._btn_watch_add.setIcon(get_svg_icon("plus", self.palette["onAccent"], 15))
+        while self._watch_box.count():
+            w = self._watch_box.takeAt(0).widget()
+            w.hide()
+            w.setParent(None)
+            w.deleteLater()
+        rules = self.cfg.get("watch_folders", [])
+        if not rules:
+            self._watch_box.addWidget(self._watch_intro())
+        for index, rule in enumerate(rules):
+            self._watch_box.addWidget(self._watch_card(index, rule))
 
-    def _del_watch_rule(self):
-        self._del_watch_rule_idx(self.lst_watch.currentRow())
+    def _watch_intro(self):
+        """Empty page: how it works, in three steps."""
+        card, box = self._card()
+        box.setContentsMargins(24, 28, 24, 28)
+        title = QtWidgets.QLabel(self._t("wf_empty"))
+        title.setObjectName("SectionTitle")
+        title.setAlignment(Qt.AlignCenter)
+        box.addWidget(title)
+        box.addSpacing(8)
+        steps = QtWidgets.QHBoxLayout()
+        steps.setSpacing(12)
+        for number, icon in enumerate(("folder", "zap", "check"), 1):
+            if number > 1:
+                arrow = QtWidgets.QLabel()
+                arrow.setPixmap(get_svg_pixmap("arrow", self.palette["textSecondary"], 20))
+                steps.addWidget(arrow, 0, Qt.AlignVCenter)
+            column = QtWidgets.QVBoxLayout()
+            column.setSpacing(6)
+            mark = QtWidgets.QLabel()
+            mark.setPixmap(get_svg_pixmap(icon, self.palette["accentStrong"], 30))
+            mark.setAlignment(Qt.AlignCenter)
+            name = QtWidgets.QLabel(self._t("wf_step%d" % number))
+            name.setObjectName("FieldTitle")
+            note = QtWidgets.QLabel(self._t("wf_step%d_sub" % number))
+            note.setObjectName("MutedText")
+            for label in (name, note):
+                label.setAlignment(Qt.AlignCenter | Qt.AlignTop)
+                label.setWordWrap(True)
+            for widget in (mark, name, note):
+                column.addWidget(widget)
+            column.addStretch()
+            steps.addLayout(column, 1)
+        box.addLayout(steps)
+        return card
+
+    def _watch_card(self, index, rule):
+        """Folder on the left, what happens to its files on the right."""
+        folder, enabled = rule.get("folder", ""), bool(rule.get("enabled", True))
+        card, box = self._card()
+        row = QtWidgets.QHBoxLayout()
+        row.setSpacing(12)
+        mark = QtWidgets.QLabel()
+        mark.setPixmap(get_svg_pixmap("folder", self.palette["accentStrong" if enabled else "textSecondary"], 26))
+        row.addWidget(mark)
+        place = QtWidgets.QVBoxLayout()
+        place.setSpacing(2)
+        name = ElidedLabel(os.path.basename(os.path.normpath(folder)) or folder)
+        name.setObjectName("FieldTitle")
+        path = ElidedLabel(folder)
+        path.setObjectName("MutedText")
+        place.addWidget(name)
+        place.addWidget(path)
+        row.addLayout(place, 3)
+        arrow = QtWidgets.QLabel()
+        arrow.setPixmap(get_svg_pixmap("arrow", self.palette["textSecondary"], 18))
+        row.addWidget(arrow)
+        work = QtWidgets.QVBoxLayout()
+        work.setSpacing(2)
+        action = ElidedLabel(self._action_label(rule.get("action", "")), Qt.ElideRight)
+        action.setObjectName("FieldTitle")
+        missing = not os.path.isdir(folder)
+        state = self._t("wf_missing" if missing else "wf_active" if enabled else "wf_paused")
+        note = ElidedLabel("{0} · {1}".format(state, rule.get("extensions") or self._t("wf_ext_all")), Qt.ElideRight)
+        note.setObjectName("MutedText")
+        if missing:
+            note.setStyleSheet("color: {0};".format(self.palette["danger"]))
+        work.addWidget(action)
+        work.addWidget(note)
+        row.addLayout(work, 2)
+        switch = ToggleSwitch(enabled, self.palette, show_label=False)
+        switch.setAccessibleName("{0}: {1}".format(self._t("wf_active"), folder))
+        switch.toggled.connect(lambda on, i=index: self._toggle_watch_rule_idx(i, on))
+        row.addWidget(switch)
+        remove = QtWidgets.QPushButton()
+        remove.setProperty("compact", True)
+        remove.setMinimumWidth(36)
+        remove.setIcon(get_svg_icon("delete", self.palette["danger"], 16))
+        remove.setToolTip(self._t("wf_remove"))
+        remove.setAccessibleName("{0}: {1}".format(self._t("wf_remove"), folder))
+        remove.clicked.connect(lambda _c=False, i=index: self._del_watch_rule_idx(i))
+        row.addWidget(remove)
+        box.addLayout(row)
+        return card
+
+    def _toggle_watch_rule_idx(self, index, enabled):
+        rules = [dict(rule) for rule in self.cfg.get("watch_folders", [])]
+        rules[index]["enabled"] = bool(enabled)
+        self._set_watch_rules(rules)
+
+    def _del_watch_rule_idx(self, index):
+        rules = list(self.cfg.get("watch_folders", []))
+        del rules[index]
+        self._set_watch_rules(rules)
 
     # ------------------------------------------------------------------
-    # PAGE 5: TEMA (Screenshots 2, 3, 4 — 2-column Filee Theme page)
+    # PAGE 5: TEMA (Screenshots 2, 3, 4 — 2-column Dropora Theme page)
     # ------------------------------------------------------------------
     def _build_theme_page(self):
-        tab = QtWidgets.QWidget()
-        vlay = QtWidgets.QVBoxLayout(tab)
-        vlay.setContentsMargins(0, 0, 0, 0)
-        vlay.setSpacing(12)
-        vlay.addLayout(self._make_page_header(self._t("nav_theme")))
+        card_style, st_lay = self._card()
+        tools = QtWidgets.QHBoxLayout()
+        tools.setSpacing(8)
+        self._ed_theme_search = QtWidgets.QLineEdit()
+        self._ed_theme_search.setPlaceholderText(self._t("th_search"))
+        self._ed_theme_search.setAccessibleName(self._t("th_search"))
+        self._ed_theme_search.setClearButtonEnabled(True)
+        self._ed_theme_search.setMinimumWidth(110)
+        self._cb_theme_group = QtWidgets.QComboBox()
+        self._cb_theme_group.setAccessibleName(self._t("th_all"))
+        self._cb_theme_group.addItem(self._t("th_all"), "")
+        btn_random = QtWidgets.QPushButton(self._t("th_random"))
+        btn_random.clicked.connect(self._random_theme)
+        tools.addWidget(self._ed_theme_search, 1)
+        tools.addWidget(self._cb_theme_group, 1)
+        tools.addWidget(btn_random)
+        st_lay.addLayout(tools)
+        self._lbl_no_theme = QtWidgets.QLabel(self._t("th_none"))
+        self._lbl_no_theme.setObjectName("MutedText")
+        self._lbl_no_theme.hide()
+        st_lay.addWidget(self._lbl_no_theme)
 
-        scroll = _SmoothScrollArea(self)
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        cont = QtWidgets.QWidget()
-        two_col = QtWidgets.QHBoxLayout(cont)
-        two_col.setContentsMargins(0, 2, 8, 12)
-        two_col.setSpacing(14)
-
-        # === LEFT COLUMN ===
-        left_col = QtWidgets.QVBoxLayout()
-        left_col.setSpacing(14)
-
-        # Card 1: Theme style (palettes)
-        card_style = QtWidgets.QFrame()
-        card_style.setObjectName("Card")
-        st_lay = QtWidgets.QVBoxLayout(card_style)
-        st_lay.setContentsMargins(18, 16, 18, 16)
-        st_lay.setSpacing(10)
-        lbl_st = QtWidgets.QLabel(self._t("th_style"))
-        lbl_st.setObjectName("MutedText")
-        st_lay.addWidget(lbl_st)
-
-        themes_dir = get_resource_path(os.path.join("assets", "themes"))
-        themes = sorted([f for f in os.listdir(themes_dir) if f.endswith(".json")]) if os.path.isdir(themes_dir) else ["filee_soft.json"]
-        if "filee_soft.json" in themes:
-            themes.remove("filee_soft.json")
-            themes.insert(0, "filee_soft.json")
-
-        grid = QtWidgets.QGridLayout()
+        grid_scroll = _SmoothScrollArea(self)
+        grid_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        grid_body = QtWidgets.QWidget()
+        grid_column = QtWidgets.QVBoxLayout(grid_body)
+        grid_column.setContentsMargins(0, 0, 8, 0)
+        entries = list_themes(self._lang)
+        themes = [entry[0] for entry in entries]
+        grid = self._theme_grid = QtWidgets.QGridLayout()
         grid.setSpacing(8)
-        for idx, fname in enumerate(themes):
-            t_info = _THEME_LABELS.get(fname, (fname.replace(".json", "").title(), "Tema warna kustom Filee", "Custom Filee color theme"))
-            title = t_info[0]
-            desc = t_info[2] if self._lang == "en" else t_info[1]
-            b = QtWidgets.QPushButton("{0}\n{1}".format(title, desc))
-            b.setObjectName("ChoiceCard")
-            b.setAutoDefault(False)
-            b.setDefault(False)
-            b.setFocusPolicy(Qt.NoFocus)
-            b.setCursor(Qt.PointingHandCursor)
-            b.clicked.connect(lambda _c=False, fn=fname: self._select_theme(fn))
-            self._theme_cards[fname] = b
-            grid.addWidget(b, idx // 2, idx % 2)
-        st_lay.addLayout(grid)
-        left_col.addWidget(card_style)
+        self._theme_sections = []
+        for key, names in GROUPS.items():
+            members = [entry for entry in entries if entry[3] == key]
+            if not members:
+                continue
+            # Needs its parent now: showing a parentless widget opens a separate window.
+            heading = QtWidgets.QLabel(names[1 if self._lang == "en" else 0], grid_body)
+            heading.setObjectName("Eyebrow")
+            self._cb_theme_group.addItem(heading.text(), key)
+            buttons = []
+            for fname, title, desc, _group in members:
+                b = QtWidgets.QPushButton("  {0}\n  {1}".format(title, desc), grid_body)
+                b.setObjectName("ChoiceCard")
+                b.setAutoDefault(False)
+                b.setDefault(False)
+                b.setFocusPolicy(Qt.TabFocus)
+                b.setCursor(Qt.PointingHandCursor)
+                b.setIconSize(QtCore.QSize(84, 52))
+                b.setMinimumHeight(74)
+                b.setMinimumWidth(150)
+                b.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Fixed)
+                b.setAccessibleName(title)
+                b.setToolTip(desc)
+                b.clicked.connect(lambda _c=False, fn=fname: self._select_theme(fn))
+                b.setProperty("search", " ".join((title, desc, names[0], names[1])).lower())
+                self._theme_cards[fname] = b
+                buttons.append(b)
+            self._theme_sections.append((key, heading, buttons))
+        self._theme_grid_columns = 0
+        self._layout_theme_grid(2)
+        self._ed_theme_search.textChanged.connect(lambda _t: self._layout_theme_grid(self._theme_grid_columns, True))
+        self._cb_theme_group.currentIndexChanged.connect(lambda _i: self._layout_theme_grid(self._theme_grid_columns, True))
+        grid_column.addLayout(grid)
+        grid_column.addStretch()
+        grid_scroll.setWidget(grid_body)
+        st_lay.addWidget(grid_scroll, 1)
 
-        # Card 2: Appearance (Light / Dark pills)
-        card_app = QtWidgets.QFrame()
-        card_app.setObjectName("Card")
-        ap_lay = QtWidgets.QVBoxLayout(card_app)
-        ap_lay.setContentsMargins(18, 16, 18, 16)
-        ap_lay.setSpacing(10)
-        lbl_ap = QtWidgets.QLabel(self._t("th_appearance"))
-        lbl_ap.setObjectName("MutedText")
-        ap_lay.addWidget(lbl_ap)
-
+        # Light or dark: next to the page title, because it is used most.
         mode_row = QtWidgets.QHBoxLayout()
-        mode_row.setSpacing(10)
+        mode_row.setSpacing(8)
         for m_key, m_lbl, ic_name in [
             ("light", self._t("th_light"), "theme_light"),
             ("dark", self._t("th_dark"), "theme_dark"),
@@ -3489,33 +2902,20 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             b.setObjectName("ChoiceCard")
             b.setAutoDefault(False)
             b.setDefault(False)
-            b.setFocusPolicy(Qt.NoFocus)
+            b.setFocusPolicy(Qt.TabFocus)
+            b.setProperty("small", True)
             b.setIconSize(QtCore.QSize(17, 17))
             b.setCursor(Qt.PointingHandCursor)
             b.clicked.connect(lambda _c=False, mk=m_key: self._select_mode(mk))
             self._mode_cards[m_key] = (b, ic_name)
-            mode_row.addWidget(b, 1)
-        ap_lay.addLayout(mode_row)
-        left_col.addWidget(card_app)
+            mode_row.addWidget(b)
 
         # Card 3: Accent colour (Vibrant swatches + Custom Hex + Pastel presets)
-        card_acc = QtWidgets.QFrame()
-        card_acc.setObjectName("Card")
-        acc_lay = QtWidgets.QVBoxLayout(card_acc)
-        acc_lay.setContentsMargins(18, 16, 18, 16)
-        acc_lay.setSpacing(12)
-        lbl_acc = QtWidgets.QLabel(self._t("th_accent"))
-        lbl_acc.setObjectName("MutedText")
-        acc_lay.addWidget(lbl_acc)
-
-        lbl_vib = QtWidgets.QLabel(self._t("th_vibrant"))
-        lbl_vib.setFont(QFont("Segoe UI", 9, QFont.Bold))
-        acc_lay.addWidget(lbl_vib)
-
+        card_acc, acc_lay = self._card(self._t("th_vibrant"))
         swatch_row = QtWidgets.QHBoxLayout()
         swatch_row.setSpacing(8)
         accent_presets = [
-            ("#7F77DD", "Filee Violet"),
+            ("#7F77DD", "Dropora Violet"),
             ("#10B981", "Emerald"),
             ("#E25B2A", "Coral"),
             ("#3B82F6", "Blue"),
@@ -3528,7 +2928,7 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             sw = QtWidgets.QPushButton("")
             sw.setFixedSize(30, 30)
             sw.setAutoDefault(False)
-            sw.setFocusPolicy(Qt.NoFocus)
+            sw.setFocusPolicy(Qt.TabFocus)
             sw.setToolTip("{0} ({1})".format(tip, hex_col))
             sw.setCursor(Qt.PointingHandCursor)
             sw.clicked.connect(lambda _c=False, hc=hex_col: self._select_accent(hc))
@@ -3541,7 +2941,7 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         cust_row = QtWidgets.QHBoxLayout()
         cust_row.setSpacing(8)
         lbl_cust = QtWidgets.QLabel(self._t("th_custom"))
-        lbl_cust.setObjectName("MutedText")
+        lbl_cust.setObjectName("FieldTitle")
         self._btn_acc_swatch_pick = QtWidgets.QPushButton("")
         self._btn_acc_swatch_pick.setFixedSize(56, 30)
         self._btn_acc_swatch_pick.setCursor(Qt.PointingHandCursor)
@@ -3559,10 +2959,7 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         cust_row.addStretch()
         acc_lay.addLayout(cust_row)
 
-        lbl_pas = QtWidgets.QLabel(self._t("th_pastel"))
-        lbl_pas.setFont(QFont("Segoe UI", 9, QFont.Bold))
-        acc_lay.addWidget(lbl_pas)
-
+        card_pastel, pastel_lay = self._card(self._t("th_pastel"))
         pastel_grid = QtWidgets.QGridLayout()
         pastel_grid.setSpacing(8)
         pastel_items = [
@@ -3592,66 +2989,53 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             pb.clicked.connect(lambda _c=False, hc=phex: self._select_accent(hc))
             self._pastel_btns[phex.upper()] = pb
             pastel_grid.addWidget(pb, pi // 2, pi % 2)
-        acc_lay.addLayout(pastel_grid)
-        left_col.addWidget(card_acc)
+        pastel_lay.addLayout(pastel_grid)
+        acc_lay.addStretch()
+        self._accent_columns = QtWidgets.QBoxLayout(QtWidgets.QBoxLayout.LeftToRight)
+        self._accent_columns.setSpacing(14)
+        self._accent_columns.addWidget(card_acc, 1)
+        self._accent_columns.addWidget(card_pastel, 1)
 
         # Card 4: Softness slider (0-22)
-        card_soft = QtWidgets.QFrame()
-        card_soft.setObjectName("Card")
-        sf_lay = QtWidgets.QVBoxLayout(card_soft)
-        sf_lay.setContentsMargins(18, 14, 18, 14)
-        sf_lay.setSpacing(10)
-        sf_hdr = QtWidgets.QHBoxLayout()
-        lbl_sf = QtWidgets.QLabel(self._t("th_softness"))
-        lbl_sf.setObjectName("MutedText")
+        card_soft, sf_lay = self._card(self._t("th_shape"))
         self._lbl_soft_val = QtWidgets.QLabel(str(int(self.cfg.get("corner_radius", 14))))
-        self._lbl_soft_val.setFont(QFont("Segoe UI", 9.5, QFont.Bold))
-        sf_hdr.addWidget(lbl_sf)
-        sf_hdr.addStretch()
-        sf_hdr.addWidget(self._lbl_soft_val)
-        sf_lay.addLayout(sf_hdr)
+        sf_lay.addLayout(self._slider_head("th_softness", self._lbl_soft_val))
         self._sl_soft = QtWidgets.QSlider(Qt.Horizontal)
         self._sl_soft.setRange(0, 22)
         self._sl_soft.setValue(int(self.cfg.get("corner_radius", 14)))
         self._sl_soft.valueChanged.connect(self._on_softness_slider)
         sf_lay.addWidget(self._sl_soft)
-        left_col.addWidget(card_soft)
 
         # Card 5: Donut toolbar opacity slider (40-100%)
-        card_op = QtWidgets.QFrame()
-        card_op.setObjectName("Card")
-        op_lay = QtWidgets.QVBoxLayout(card_op)
-        op_lay.setContentsMargins(18, 14, 18, 14)
-        op_lay.setSpacing(10)
-        op_hdr = QtWidgets.QHBoxLayout()
-        lbl_op = QtWidgets.QLabel(self._t("th_opacity"))
-        lbl_op.setObjectName("MutedText")
-        self._lbl_op_val = QtWidgets.QLabel("{0}%".format(int(self.cfg.get("donut_slice_opacity", 95))))
-        self._lbl_op_val.setFont(QFont("Segoe UI", 9.5, QFont.Bold))
-        op_hdr.addWidget(lbl_op)
-        op_hdr.addStretch()
-        op_hdr.addWidget(self._lbl_op_val)
-        op_lay.addLayout(op_hdr)
+        card_op, op_lay = self._card()
+        self._lbl_op_val = QtWidgets.QLabel("{0}%".format(int(self.cfg.get("donut_slice_opacity", 99))))
+        op_lay.addLayout(self._slider_head("th_opacity", self._lbl_op_val))
         self._sl_opacity = QtWidgets.QSlider(Qt.Horizontal)
         self._sl_opacity.setRange(40, 100)
-        self._sl_opacity.setValue(int(self.cfg.get("donut_slice_opacity", 95)))
+        self._sl_opacity.setValue(int(self.cfg.get("donut_slice_opacity", 99)))
         self._sl_opacity.valueChanged.connect(self._on_opacity_slider)
         op_lay.addWidget(self._sl_opacity)
-        left_col.addWidget(card_op)
+        self.cb_donut_style = QtWidgets.QComboBox()
+        for name in ("auto", "glass", "neon", "bold", "bubble", "elegant", "soft", "flat"):
+            self.cb_donut_style.addItem(self._t("ds_" + name), name)
+        self.cb_donut_style.setCurrentIndex(max(0, self.cb_donut_style.findData(self.cfg.get("donut_style", "auto"))))
+        self.cb_donut_style.currentIndexChanged.connect(lambda _i: self._save_settings(silent=True))
+        op_lay.insertLayout(0, self._make_stretch_field(self._t("ds_title"), self.cb_donut_style))
+
+        self._lbl_panel_val = QtWidgets.QLabel("{0}%".format(int(self.cfg.get("panel_opacity", 72))))
+        sf_lay.addLayout(self._slider_head("th_panel", self._lbl_panel_val))
+        self._sl_panel = QtWidgets.QSlider(Qt.Horizontal)
+        self._sl_panel.setRange(50, 100)
+        self._sl_panel.setValue(int(self.cfg.get("panel_opacity", 72)))
+        self._sl_panel.setAccessibleName(self._t("th_panel"))
+        self._sl_panel.valueChanged.connect(self._on_panel_slider)
+        sf_lay.addWidget(self._sl_panel)
 
         # Card 6: Progress ring (Arc vs Ticks — Screenshot 4)
-        card_ring = QtWidgets.QFrame()
-        card_ring.setObjectName("Card")
-        rg_lay = QtWidgets.QVBoxLayout(card_ring)
-        rg_lay.setContentsMargins(18, 16, 18, 16)
-        rg_lay.setSpacing(10)
-        lbl_rg = QtWidgets.QLabel(self._t("th_ring"))
-        lbl_rg.setObjectName("MutedText")
-        rg_lay.addWidget(lbl_rg)
-
+        card_ring, rg_lay = self._card(self._t("th_ring"))
         rg_row = QtWidgets.QHBoxLayout()
         rg_row.setSpacing(10)
-        for rkey, rlbl in [("arc", "Arc"), ("ticks", "Ticks")]:
+        for rkey, rlbl in [("arc", self._t("th_ring_arc")), ("ticks", self._t("th_ring_ticks"))]:
             rc = _ProgressRingPreviewCard(rkey, rlbl, self.palette, selected=(self._progress_ring_style == rkey))
             rc.clicked.connect(self._select_ring_style)
             self._ring_cards[rkey] = rc
@@ -3662,93 +3046,36 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         lbl_rg_sub.setObjectName("MutedText")
         lbl_rg_sub.setWordWrap(True)
         rg_lay.addWidget(lbl_rg_sub)
-        left_col.addWidget(card_ring)
-        left_col.addStretch()
-        two_col.addLayout(left_col, 3)
-
-        # === RIGHT COLUMN: Preview + Display ===
-        right_col = QtWidgets.QVBoxLayout()
-        right_col.setSpacing(14)
-
-        card_prev = QtWidgets.QFrame()
-        card_prev.setObjectName("Card")
-        pv_lay = QtWidgets.QVBoxLayout(card_prev)
-        pv_lay.setContentsMargins(18, 16, 18, 16)
-        pv_lay.setSpacing(12)
-        lbl_pv = QtWidgets.QLabel(self._t("th_preview"))
-        lbl_pv.setObjectName("MutedText")
-        pv_lay.addWidget(lbl_pv)
-
-        self._theme_donut_preview = _ThemeDonutPreviewCard(self.palette, int(self.cfg.get("donut_slice_opacity", 95)))
+        card_prev, pv_lay = self._card(self._t("th_preview"))
+        self._theme_donut_preview = _ThemeDonutPreviewCard(self.palette, int(self.cfg.get("donut_slice_opacity", 99)))
         self._theme_donut_preview.set_animations_enabled(True, bool(self.cfg.get("reduce_animations", False)))
         pv_lay.addWidget(self._theme_donut_preview)
 
-        pv_btns = QtWidgets.QHBoxLayout()
-        pv_btns.setSpacing(10)
-        pv_btns.addStretch()
-        b_pv_save = QtWidgets.QPushButton(self._t("th_save"))
-        b_pv_save.setObjectName("PrimaryBtn")
-        b_pv_save.setAutoDefault(False)
-        b_pv_save.setFocusPolicy(Qt.NoFocus)
-        b_pv_save.setCursor(Qt.PointingHandCursor)
-        b_pv_save.clicked.connect(self._on_preview_save_clicked)
-        b_pv_cancel = QtWidgets.QPushButton(self._t("th_cancel"))
-        b_pv_cancel.setAutoDefault(False)
-        b_pv_cancel.setFocusPolicy(Qt.NoFocus)
-        b_pv_cancel.setCursor(Qt.PointingHandCursor)
-        b_pv_cancel.clicked.connect(self._on_preview_cancel_clicked)
-        pv_btns.addWidget(b_pv_save)
-        pv_btns.addWidget(b_pv_cancel)
-        pv_btns.addStretch()
-        pv_lay.addLayout(pv_btns)
-
-        pv_sw_row = QtWidgets.QHBoxLayout()
-        pv_sw_row.setSpacing(8)
-        pv_sw_row.addStretch()
-        lbl_pv_anim = QtWidgets.QLabel(self._t("th_preview_anim"))
-        lbl_pv_anim.setObjectName("MutedText")
-        self._demo_anim_sw = ToggleSwitch(not bool(self.cfg.get("reduce_animations", False)), self.palette)
-        self._toggle_switches.append(self._demo_anim_sw)
-        self._demo_anim_sw.toggled.connect(self._on_preview_anim_toggled)
-        pv_sw_row.addWidget(lbl_pv_anim)
-        pv_sw_row.addWidget(self._demo_anim_sw)
-        pv_sw_row.addStretch()
-        pv_lay.addLayout(pv_sw_row)
-        right_col.addWidget(card_prev)
+        demo, self._demo_anim_sw = self._make_toggle_block(
+            self._t("th_preview_anim"), not bool(self.cfg.get("reduce_animations", False)),
+            on_toggle=self._on_preview_anim_toggled)
+        pv_lay.addLayout(demo)
+        pv_lay.addStretch()
 
         # Card Display: Reduce animations + Window size (- 100% + Reset)
-        card_disp = QtWidgets.QFrame()
-        card_disp.setObjectName("Card")
-        ds_lay = QtWidgets.QVBoxLayout(card_disp)
-        ds_lay.setContentsMargins(18, 16, 18, 16)
-        ds_lay.setSpacing(14)
-        lbl_ds = QtWidgets.QLabel(self._t("th_display"))
-        lbl_ds.setObjectName("MutedText")
-        ds_lay.addWidget(lbl_ds)
+        card_disp, ds_lay = self._card()
+        mt_row, self.chk_motion = self._make_toggle_block(
+            self._t("th_motion"), bool(self.cfg.get("ambient_motion", True)), self._t("th_motion_desc"),
+            on_toggle=lambda _v: self._save_settings(silent=True))
+        ra_row, self.chk_reduce_anim = self._make_toggle_block(
+            self._t("th_reduce_anim"), bool(self.cfg.get("reduce_animations", False)), self._t("th_reduce_anim_sub"),
+            on_toggle=self._on_reduce_anim_toggled)
+        pf_row, self.chk_performance = self._make_toggle_block(
+            self._t("th_perf"), bool(self.cfg.get("performance_mode", False)), self._t("th_perf_sub"),
+            on_toggle=lambda _v: self._save_settings(silent=True))
+        for row in (mt_row, ra_row, pf_row):
+            ds_lay.addLayout(row)
+        ds_lay.addWidget(self._divider())
 
-        ra_row = QtWidgets.QHBoxLayout()
-        ra_col = QtWidgets.QVBoxLayout()
-        ra_col.setSpacing(2)
-        ra_t = QtWidgets.QLabel(self._t("th_reduce_anim"))
-        ra_t.setFont(QFont("Segoe UI", 9.5, QFont.Bold))
-        ra_d = QtWidgets.QLabel(self._t("th_reduce_anim_sub"))
-        ra_d.setObjectName("MutedText")
-        ra_d.setWordWrap(True)
-        ra_col.addWidget(ra_t)
-        ra_col.addWidget(ra_d)
-        self.chk_reduce_anim = ToggleSwitch(bool(self.cfg.get("reduce_animations", False)), self.palette)
-        self._toggle_switches.append(self.chk_reduce_anim)
-        self.chk_reduce_anim.toggled.connect(self._on_reduce_anim_toggled)
-        ra_row.addLayout(ra_col, 1)
-        ra_row.addWidget(self.chk_reduce_anim, 0, Qt.AlignVCenter)
-        ds_lay.addLayout(ra_row)
-
-        lbl_ws = QtWidgets.QLabel(self._t("th_win_size"))
-        lbl_ws.setFont(QFont("Segoe UI", 9.5, QFont.Bold))
-        ds_lay.addWidget(lbl_ws)
-
-        ws_row = QtWidgets.QHBoxLayout()
-        ws_row.setSpacing(10)
+        ws_box = QtWidgets.QWidget()
+        ws_row = QtWidgets.QHBoxLayout(ws_box)
+        ws_row.setContentsMargins(0, 0, 0, 0)
+        ws_row.setSpacing(8)
         btn_sc_dec = QtWidgets.QPushButton("−")
         btn_sc_dec.setProperty("compact", True)
         btn_sc_dec.setAccessibleName("Decrease UI scale" if self._lang == "en" else "Kecilkan skala antarmuka")
@@ -3766,17 +3093,8 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         ws_row.addWidget(btn_sc_dec)
         ws_row.addWidget(self._lbl_scale_val)
         ws_row.addWidget(btn_sc_inc)
-        ws_row.addStretch()
         ws_row.addWidget(btn_sc_rst)
-        ds_lay.addLayout(ws_row)
-
-        lbl_ws_d = QtWidgets.QLabel(self._t("th_win_size_sub"))
-        lbl_ws_d.setObjectName("MutedText")
-        lbl_ws_d.setWordWrap(True)
-        ds_lay.addWidget(lbl_ws_d)
-        right_col.addWidget(card_disp)
-        right_col.addStretch()
-        two_col.addLayout(right_col, 2)
+        ds_lay.addLayout(self._setting_row(self._t("th_win_size"), self._t("th_win_size_sub"), ws_box))
 
         # Hidden backward-compatible spinbox & combos kept synced
         self.sp_corner_radius = QtWidgets.QSpinBox()
@@ -3793,19 +3111,52 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         self.cb_mode.setCurrentText(self.cfg.get("theme_mode", "dark"))
         self.cb_mode.setVisible(False)
 
-        scroll.setWidget(cont)
-        vlay.addWidget(scroll, 1)
+        card_layout, layout_box = self._card(self._t("ly_title"))
+        follow, self.chk_layout_auto = self._make_toggle_block(
+            self._t("ly_auto"), True, self._t("ly_auto_sub"),
+            on_toggle=lambda on: self._select_layout("auto" if on else layout_of(self.palette)))
+        layout_box.addLayout(follow)
+        layout_row = QtWidgets.QBoxLayout(QtWidgets.QBoxLayout.LeftToRight)
+        layout_row.setSpacing(10)
+        for name in LAYOUTS:
+            choice = QtWidgets.QPushButton("  {0}\n  {1}".format(self._t("ly_" + name), self._t("ly_" + name + "_sub")))
+            choice.setObjectName("ChoiceCard")
+            choice.setAutoDefault(False)
+            choice.setCursor(Qt.PointingHandCursor)
+            choice.setIconSize(QtCore.QSize(92, 58))
+            choice.setAccessibleName(self._t("ly_" + name))
+            choice.clicked.connect(lambda _c=False, n=name: self._select_layout(n))
+            self._layout_cards[name] = choice
+            layout_row.addWidget(choice, 1)
+        self._layout_row = layout_row
+        layout_box.addLayout(layout_row)
+
+        self._donut_look_columns = QtWidgets.QBoxLayout(QtWidgets.QBoxLayout.LeftToRight)
+        self._donut_look_columns.setSpacing(14)
+        self._donut_look_columns.addWidget(card_prev, 1)
+        side = QtWidgets.QVBoxLayout()
+        side.setSpacing(14)
+        side.addWidget(card_op)
+        side.addWidget(card_ring)
+        side.addStretch()
+        self._donut_look_columns.addLayout(side, 1)
+
+        header = QtWidgets.QHBoxLayout()
+        header.addLayout(self._make_page_header(self._t("nav_theme"), self._t("hd_theme")), 1)
+        header.addLayout(mode_row)
+        self._add_tabbed_page(header, (
+            ("tab_gallery", "image", card_style), ("tab_color", "palette", [self._accent_columns, card_soft]),
+            ("tab_donut", "donut", [self._donut_look_columns]), ("tab_motion", "sidebar", [card_layout, card_disp])))
         self._refresh_theme_cards()
-        self.stack.addWidget(tab)
 
-    def _on_preview_save_clicked(self):
-        if hasattr(self, "_theme_donut_preview"):
-            self._theme_donut_preview.trigger_pulse()
-        self._save_settings(silent=True)
-
-    def _on_preview_cancel_clicked(self):
-        if hasattr(self, "_demo_anim_sw"):
-            self._demo_anim_sw.setChecked(not self.chk_reduce_anim.isChecked())
+    def _slider_head(self, key, value):
+        row = QtWidgets.QHBoxLayout()
+        name = QtWidgets.QLabel(self._t(key))
+        for label in (name, value):
+            label.setObjectName("FieldTitle")
+        row.addWidget(name, 1)
+        row.addWidget(value)
+        return row
 
     def _on_preview_anim_toggled(self, checked):
         if hasattr(self, "_theme_donut_preview"):
@@ -3837,6 +3188,52 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             self._opacity_timer.start()
         else:
             self._save_settings(silent=True)
+
+    def _on_panel_slider(self, val):
+        self._lbl_panel_val.setText("{0}%".format(int(val)))
+        self._opacity_timer.start()
+
+    def _layout_theme_grid(self, columns, force=False):
+        if columns == self._theme_grid_columns and not force:
+            return
+        self._theme_grid_columns = columns
+        words = self._ed_theme_search.text().lower().split()
+        group = self._cb_theme_group.currentData()
+        grid = self._theme_grid
+        while grid.count():
+            grid.takeAt(0)
+        row = 0
+        for key, heading, buttons in self._theme_sections:
+            shown = [b for b in buttons if (not group or key == group) and all(w in b.property("search") for w in words)]
+            heading.setVisible(bool(shown))
+            for button in buttons:
+                button.setVisible(button in shown)
+            if not shown:
+                continue
+            grid.addWidget(heading, row, 0, 1, columns)
+            row += 1
+            for index, button in enumerate(shown):
+                grid.addWidget(button, row + index // columns, index % columns)
+            row += (len(shown) + columns - 1) // columns
+        self._lbl_no_theme.setVisible(not row)
+        for column in range(4):
+            grid.setColumnStretch(column, 1 if column < columns else 0)
+
+    def _random_theme(self):
+        import random
+        choices = [name for name in self._theme_cards if name != self.cb_theme.currentText()]
+        self._select_theme(random.choice(choices))
+
+    def _reflow_theme_page(self):
+        # As many columns as fit the longest description; Windows fonts differ in width.
+        bold = QtGui.QFont(next(iter(self._theme_cards.values())).font())
+        bold.setBold(True)
+        metrics = QtGui.QFontMetrics(bold)
+        text = max(metrics.horizontalAdvance(line) for card in self._theme_cards.values() for line in card.text().split("\n"))
+        space = self._theme_grid.spacing()
+        # 84 icon, 4 gap, 28 padding, 6 border; 60 page margin, card padding and scroll bar.
+        card = max(240, text + 122)
+        self._layout_theme_grid(max(1, min(4, (self.stack.width() - 60 + space) // (card + space))))
 
     def _select_ring_style(self, rkey):
         self._progress_ring_style = rkey
@@ -3879,6 +3276,18 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         if col.isValid():
             self._select_accent(col.name().upper())
 
+    def _draw_next_previews(self):
+        """Draw a few miniatures per event-loop turn so startup stays quick."""
+        if not self.isVisible() or self.stack.currentIndex() != 5:
+            self._preview_timer.stop()  # Resumed by _switch_page.
+            return
+        mode, ratio = self._theme_preview_key
+        for name in self._preview_todo[:4]:
+            self._theme_cards[name].setIcon(QIcon(theme_preview(name, mode, 84, 52, ratio)))
+        del self._preview_todo[:4]
+        if not self._preview_todo:
+            self._preview_timer.stop()
+
     def _refresh_theme_cards(self):
         cur_m = self.cb_mode.currentText() if hasattr(self, "cb_mode") else self.cfg.get("theme_mode", "dark")
         cur_t = self.cb_theme.currentText() if hasattr(self, "cb_theme") else self.cfg.get("theme_file", "filee_soft.json")
@@ -3889,6 +3298,11 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             btn.setIcon(get_svg_icon(ic_name, col, 17))
             btn.style().unpolish(btn)
             btn.style().polish(btn)
+        preview_key = (cur_m, self.devicePixelRatioF())
+        if getattr(self, "_theme_preview_key", None) != preview_key:
+            self._theme_preview_key = preview_key
+            self._preview_todo = list(self._theme_cards)
+            self._preview_timer.start(0)
         for fname, btn in self._theme_cards.items():
             sel = (fname == cur_t)
             btn.setProperty("selected", "true" if sel else "false")
@@ -3927,7 +3341,7 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             )
         if hasattr(self, "_btn_acc_swatch_pick"):
             self._btn_acc_swatch_pick.setStyleSheet(
-                "background-color: {0}; border: 1px solid {1}; border-radius: 8px;".format(
+                "background-color: {0}; border: 1px solid {1}; border-radius: 8px; min-height: 28px; max-height: 28px; padding: 0;".format(
                     cur_acc, self.palette.get("border", "#454542")
                 )
             )
@@ -3935,7 +3349,7 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             self._ed_acc_hex.setText(cur_acc)
             self._ed_acc_hex.blockSignals(False)
         if hasattr(self, "_theme_donut_preview"):
-            self._theme_donut_preview.update_state(self.palette, int(self.cfg.get("donut_slice_opacity", 95)))
+            self._theme_donut_preview.update_state(self.palette, int(self.cfg.get("donut_slice_opacity", 99)))
         for k, card in self._ring_cards.items():
             card.update_state(self.palette, k == self._progress_ring_style)
 
@@ -3943,43 +3357,32 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
     # PAGE 6: MESIN (Screenshots 5 & 6 — Conversion engines, real engines only)
     # ------------------------------------------------------------------
     def _build_engines_tab(self):
-        tab = QtWidgets.QWidget()
-        lay = QtWidgets.QVBoxLayout(tab)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(12)
-
         top_bar = QtWidgets.QHBoxLayout()
-        top_bar.addLayout(self._make_page_header(self._t("eng_title"), self._t("eng_sub")))
-        top_bar.addStretch()
+        top_bar.addLayout(self._make_page_header(self._t("eng_title"), self._t("eng_sub")), 1)
         self.btn_recheck_eng = QtWidgets.QPushButton("  " + self._t("eng_recheck"))
         self.btn_recheck_eng.clicked.connect(self.refresh_engines)
         top_bar.addWidget(self.btn_recheck_eng, 0, Qt.AlignTop)
-        lay.addLayout(top_bar)
 
         # Hidden line edits kept synced for _save_settings & compatibility
         self.ed_ffmpeg = QtWidgets.QLineEdit(self.cfg.get("ffmpeg_path", ""))
         self.ed_soffice = QtWidgets.QLineEdit(self.cfg.get("soffice_path", ""))
         self.ed_7z = QtWidgets.QLineEdit(self.cfg.get("sevenzip_path", ""))
         self.ed_rar = QtWidgets.QLineEdit(self.cfg.get("rar_path", ""))
-        for ed in (self.ed_ffmpeg, self.ed_soffice, self.ed_7z, self.ed_rar):
+        self.ed_ghostscript = QtWidgets.QLineEdit(self.cfg.get("ghostscript_path", ""))
+        self.ed_pandoc = QtWidgets.QLineEdit(self.cfg.get("pandoc_path", ""))
+        self.ed_exiftool = QtWidgets.QLineEdit(self.cfg.get("exiftool_path", ""))
+        for ed in (self.ed_ffmpeg, self.ed_soffice, self.ed_7z, self.ed_rar, self.ed_ghostscript,
+                   self.ed_pandoc, self.ed_exiftool):
             ed.setVisible(False)
 
-        scroll = _SmoothScrollArea(self)
-        scroll.setWidgetResizable(True)
-        self._eng_cont = QtWidgets.QWidget()
-        self.eng_scroll_lay = QtWidgets.QVBoxLayout(self._eng_cont)
-        self.eng_scroll_lay.setContentsMargins(0, 2, 10, 16)
-        self.eng_scroll_lay.setSpacing(12)
-
-        self.eng_cards_lay = QtWidgets.QVBoxLayout()
-        self.eng_cards_lay.setSpacing(10)
-        self.eng_scroll_lay.addLayout(self.eng_cards_lay)
-        self.eng_scroll_lay.addStretch()
-
-        scroll.setWidget(self._eng_cont)
-        lay.addWidget(scroll, 1)
-
-        self.stack.addWidget(tab)
+        self._engine_boxes = []
+        for _index in range(3):
+            box = QtWidgets.QVBoxLayout()
+            box.setSpacing(12)
+            self._engine_boxes.append(box)
+        pc, extra, builtin = self._engine_boxes
+        self._engine_page = self._add_tabbed_page(top_bar, (
+            ("tab_pc", "cpu", [pc]), ("tab_extra", "download", [extra]), ("tab_builtin", "check", [builtin])))
 
     def _pick_engine_exe(self, edit_widget, file_filter):
         p, _ = QtWidgets.QFileDialog.getOpenFileName(self, self._t("eng_use_copy"), APP_DIR, file_filter)
@@ -3988,22 +3391,218 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             self._save_settings(silent=True)
             self.refresh_engines()
 
+    # --- computer summary and optional engines ---
+    def _make_computer_card(self, system):
+        card = QtWidgets.QFrame()
+        card.setObjectName("Card")
+        row = QtWidgets.QHBoxLayout(card)
+        row.setContentsMargins(18, 14, 18, 14)
+        row.setSpacing(14)
+        icon = QtWidgets.QLabel()
+        icon.setPixmap(get_svg_pixmap("cpu", self.palette["accentStrong"], 30))
+        row.addWidget(icon, 0, Qt.AlignVCenter)
+        col = QtWidgets.QVBoxLayout()
+        col.setSpacing(4)
+        title = QtWidgets.QLabel(self._t("pc_title"))
+        title.setObjectName("SectionTitle")
+        col.addWidget(title)
+        facts = [system_check.windows_name(system)]
+        if system.ram_gb:
+            facts.append(self._t("pc_ram").format(int(round(system.ram_gb))))
+        if system.cores:
+            facts.append(self._t("pc_cores").format(system.cores))
+        if system.disk_free_gb is not None:
+            facts.append(self._t("pc_disk").format(int(system.disk_free_gb)))
+        line = QtWidgets.QLabel("  ·  ".join(facts))
+        line.setWordWrap(True)
+        col.addWidget(line)
+        advice = QtWidgets.QLabel(self._t("pc_" + system_check.tier(system)))
+        advice.setObjectName("MutedText")
+        advice.setWordWrap(True)
+        col.addWidget(advice)
+        row.addLayout(col, 1)
+        return card
+
+    def _fit_text(self, verdict):
+        text = self._t("fit_" + verdict.level)
+        return text + (". " + self._t("fit_" + verdict.reason).format(verdict.value) if verdict.reason else "")
+
+    @staticmethod
+    def _status_line(icon, color, name, note, tip=""):
+        """Icon, name and an optional explanation: the shared row of the status grids."""
+        row = QtWidgets.QHBoxLayout()
+        row.setSpacing(10)
+        mark = QtWidgets.QLabel()
+        mark.setPixmap(get_svg_pixmap(icon, color, 16))
+        mark.setToolTip(tip)
+        row.addWidget(mark, 0, Qt.AlignTop)
+        col = QtWidgets.QVBoxLayout()
+        col.setSpacing(1)
+        title = QtWidgets.QLabel(name)
+        title.setObjectName("FieldTitle")
+        title.setWordWrap(True)
+        col.addWidget(title)
+        if note:
+            line = QtWidgets.QLabel(note)
+            line.setObjectName("MutedText")
+            line.setWordWrap(True)
+            col.addWidget(line)
+        row.addLayout(col, 1)
+        return row
+
+    @staticmethod
+    def _two_columns(rows):
+        """Rows in reading order down two columns; a long note does not stretch its neighbour."""
+        both = QtWidgets.QHBoxLayout()
+        both.setSpacing(20)
+        half = (len(rows) + 1) // 2
+        for part in (rows[:half], rows[half:]):
+            column = QtWidgets.QVBoxLayout()
+            column.setSpacing(9)
+            for row in part:
+                column.addLayout(row)
+            column.addStretch()
+            both.addLayout(column, 1)
+        return both
+
+    def _make_fit_card(self, system):
+        """Every group of features with what this computer makes of it."""
+        card = QtWidgets.QFrame()
+        card.setObjectName("Card")
+        box = QtWidgets.QVBoxLayout(card)
+        box.setContentsMargins(18, 14, 18, 14)
+        box.setSpacing(8)
+        title = QtWidgets.QLabel(self._t("fit_title"))
+        title.setObjectName("SectionTitle")
+        box.addWidget(title)
+        colors = {system_check.OK: "success", system_check.SLOW: "warning", system_check.NO: "danger"}
+        lines = []
+        icons = {system_check.OK: "check", system_check.SLOW: "alert", system_check.NO: "close"}
+        for item in features.FEATURES:
+            verdict = features.verdict(item, system)
+            name = item.label_en if self._lang == "en" else item.label_id
+            text = self._fit_text(verdict)
+            lines.append(self._status_line(icons[verdict.level], self.palette[colors[verdict.level]], name,
+                                           text if verdict.level != system_check.OK else ""))
+        box.addLayout(self._two_columns(lines))
+        return card
+
+    def _toggle_engine(self, key):
+        manager = engine_setup.manager()
+        (manager.cancel if manager.busy(key) else manager.add)(key)
+
+    def _install_offline(self, key):
+        build = engine_setup.pick_build(key, self._system)
+        name = build.url.rsplit("/", 1)[-1]
+        QtWidgets.QApplication.clipboard().setText(build.url)
+        QtWidgets.QMessageBox.information(self, "Dropora", self._t("eng_offline_how").format(name, build.url))
+        path, _kind = QtWidgets.QFileDialog.getOpenFileName(
+            self, self._t("eng_offline"), "", "{0} (*{1})".format(name, os.path.splitext(name)[1]))
+        if path:
+            engine_setup.manager().add(key, path)
+
+    def _show_engine_progress(self, _key=""):
+        if self._engine_bar is None:
+            return
+        percent, megabytes = engine_setup.manager().state
+        self._engine_bar.setValue(percent)
+        self._engine_label.setText(self._t("eng_finishing") if percent >= 100 else
+                                   self._t("eng_getting").format(percent, megabytes))
+
+    def _remove_engine(self, key):
+        item = features.find(key)
+        name = item.label_en if self._lang == "en" else item.label_id
+        answer = QtWidgets.QMessageBox.question(self, "Dropora", self._t("eng_remove_ask").format(name))
+        if answer == QtWidgets.QMessageBox.Yes:
+            engine_setup.remove(key)
+            self.refresh_engines()
+
+    def _add_engine_setup(self, name, ok, col, buttons):
+        """Install controls for the engines Dropora can help with."""
+        manager = engine_setup.manager()
+        key = _ENGINE_KEYS.get(name, "")
+        error = ""
+        if name == "LibreOffice (Office HQ)" and not ok:
+            address, old = engine_setup.libreoffice_page(self._system)
+            verdict = engine_setup.libreoffice_verdict(self._system)
+            info = self._t("eng_lo_old" if old else "eng_lo_new")
+            button = QtWidgets.QPushButton(self._t("eng_open"))
+            button.clicked.connect(lambda _c=False, url=address: QtGui.QDesktopServices.openUrl(QtCore.QUrl(url)))
+        elif key and manager.busy(key):
+            button = QtWidgets.QPushButton(self._t("upd_cancel"))
+            button.clicked.connect(lambda _c=False, k=key: self._toggle_engine(k))
+            buttons.insertWidget(0, button)
+            line = QtWidgets.QLabel(self._t("eng_waiting"))
+            line.setObjectName("MutedText")
+            col.addWidget(line)
+            if manager.running() == key:
+                self._engine_label = line
+                self._engine_bar = QtWidgets.QProgressBar()
+                self._engine_bar.setTextVisible(False)
+                self._engine_bar.setFixedHeight(8)
+                col.addWidget(self._engine_bar)
+                self._show_engine_progress()
+            return
+        elif key and not ok:
+            build = engine_setup.pick_build(key, self._system)
+            verdict = engine_setup.engine_verdict(key, self._system)
+            info = self._t("eng_size").format(build.version, build.download_mb, build.disk_mb)
+            error = self._t("dl_" + manager.errors[key]) if key in manager.errors else ""
+            button = QtWidgets.QPushButton(self._t("eng_install"))
+            button.clicked.connect(lambda _c=False, k=key: self._toggle_engine(k))
+            if verdict.level != system_check.NO:
+                offline = QtWidgets.QPushButton(self._t("eng_offline"))
+                offline.setToolTip(self._t("eng_offline_tip"))
+                offline.setAutoDefault(False)
+                offline.clicked.connect(lambda _c=False, k=key: self._install_offline(k))
+                buttons.addWidget(offline)
+        elif key and engine_setup.installed(key):
+            button = QtWidgets.QPushButton(self._t("eng_remove"))
+            button.clicked.connect(lambda _c=False, k=key: self._remove_engine(k))
+            buttons.insertWidget(0, button)
+            return
+        else:
+            return
+        for text in (info, "" if verdict.level == system_check.OK else self._fit_text(verdict), error):
+            if text:
+                line = QtWidgets.QLabel(text)
+                line.setObjectName("MutedText")
+                line.setWordWrap(True)
+                col.addWidget(line)
+        button.setObjectName("PrimaryBtn")
+        button.setCursor(Qt.PointingHandCursor)
+        button.setEnabled(verdict.level != system_check.NO)
+        buttons.insertWidget(0, button)
+
+    def _engine_direction(self):
+        """Buttons beside the text, or below it in a narrow window."""
+        return QtWidgets.QBoxLayout.LeftToRight if self.stack.width() >= 680 else QtWidgets.QBoxLayout.TopToBottom
+
     def refresh_engines(self):
+        self._system = system_check.read_system()
+        self._engine_bar = self._engine_label = None
         status = get_engine_status(self.cfg)
         self.tbl_eng.setRowCount(len(status))
-        while self.eng_cards_lay.count():
-            it = self.eng_cards_lay.takeAt(0)
-            w = it.widget()
-            if w is not None:
+        if self._engine_page.stack.isAncestorOf(QtWidgets.QApplication.focusWidget() or self):
+            # The focused button is about to go; do not let the focus jump to the menu.
+            self.centralWidget().setFocus()
+        for box in self._engine_boxes:
+            while box.count():
+                w = box.takeAt(0).widget()
                 w.hide()
                 w.setParent(None)
                 w.deleteLater()
+        pc, extra, builtin = self._engine_boxes
+        self._engine_rows = []
 
         ok_col = self.palette.get("success", "#2ECC71")
         muted_col = self.palette.get("textSecondary", "#AEACA4")
         opt_map = {
             "LibreOffice (Office HQ)": (self.ed_soffice, "soffice.exe (*.exe)"),
             "FFmpeg (Video/Audio)": (self.ed_ffmpeg, "ffmpeg.exe (*.exe)"),
+            "Ghostscript (EPS dan PDF/A)": (self.ed_ghostscript, "gswin64c.exe (*.exe)"),
+            "Pandoc (LaTeX, EPUB, ODT)": (self.ed_pandoc, "pandoc.exe (*.exe)"),
+            "ExifTool (Metadata)": (self.ed_exiftool, "exiftool.exe (*.exe)"),
             "7-Zip (Arsip .7z)": (self.ed_7z, "7z.exe (*.exe)"),
             "WinRAR (Buat & Ekstrak RAR)": (self.ed_rar, "Rar.exe / WinRAR.exe (*.exe)"),
         }
@@ -4022,14 +3621,12 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             else:
                 builtin_items.append((name, disp_name, ok))
 
-        # Section 1: Optional engines
-        lbl_opt = QtWidgets.QLabel(self._t("eng_opt_title"))
-        lbl_opt.setObjectName("SectionTitle")
+        pc.addWidget(self._make_computer_card(self._system))
+        pc.addWidget(self._make_fit_card(self._system))
         lbl_opt_d = QtWidgets.QLabel(self._t("eng_opt_sub"))
         lbl_opt_d.setObjectName("MutedText")
         lbl_opt_d.setWordWrap(True)
-        self.eng_cards_lay.addWidget(lbl_opt)
-        self.eng_cards_lay.addWidget(lbl_opt_d)
+        extra.addWidget(lbl_opt_d)
 
         for name, disp_name, ok in optional_items:
             ed_w, ffilt = opt_map[name]
@@ -4037,9 +3634,10 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             card.setObjectName("Card")
             card.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
             card.setMinimumHeight(74)
-            crow = QtWidgets.QHBoxLayout(card)
+            crow = QtWidgets.QBoxLayout(self._engine_direction(), card)
             crow.setContentsMargins(18, 14, 18, 14)
             crow.setSpacing(14)
+            self._engine_rows.append(crow)
 
             col = QtWidgets.QVBoxLayout()
             col.setSpacing(4)
@@ -4073,256 +3671,72 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             btn_pick.setAutoDefault(False)
             btn_pick.setCursor(Qt.PointingHandCursor)
             btn_pick.clicked.connect(lambda _c=False, e=ed_w, f=ffilt: self._pick_engine_exe(e, f))
-            crow.addWidget(btn_pick, 0, Qt.AlignVCenter)
-            self.eng_cards_lay.addWidget(card)
+            buttons = QtWidgets.QHBoxLayout()
+            buttons.setSpacing(8)
+            buttons.addWidget(btn_pick)
+            self._add_engine_setup(name, ok, col, buttons)
+            buttons.addStretch()
+            crow.addLayout(buttons)
+            extra.addWidget(card)
 
-        # Section 2: All built-in engines
-        lbl_all = QtWidgets.QLabel(self._t("eng_all_title"))
-        lbl_all.setObjectName("SectionTitle")
-        lbl_all.setContentsMargins(0, 8, 0, 0)
         lbl_all_d = QtWidgets.QLabel(self._t("eng_all_sub"))
         lbl_all_d.setObjectName("MutedText")
-        self.eng_cards_lay.addWidget(lbl_all)
-        self.eng_cards_lay.addWidget(lbl_all_d)
-
-        for name, disp_name, ok in builtin_items:
-            card = QtWidgets.QFrame()
-            card.setObjectName("Card")
-            card.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
-            card.setMinimumHeight(66)
-            crow = QtWidgets.QHBoxLayout(card)
-            crow.setContentsMargins(16, 12, 16, 12)
-            crow.setSpacing(12)
-
-            dot = QtWidgets.QLabel()
-            dot.setFixedSize(10, 10)
-            dot.setStyleSheet("background-color: {0}; border-radius: 5px;".format(ok_col if ok else muted_col))
-            crow.addWidget(dot, 0, Qt.AlignVCenter)
-
-            col = QtWidgets.QVBoxLayout()
-            col.setSpacing(3)
-            tline = QtWidgets.QHBoxLayout()
-            tline.setSpacing(8)
-            lbl_n = QtWidgets.QLabel(disp_name)
-            lbl_n.setFont(QFont("Segoe UI", 9.5, QFont.Bold))
-            pill = QtWidgets.QLabel(self._t("eng_ready") if ok else self._t("eng_not_inst"))
-            pill.setStyleSheet(
-                "background-color: {bg}; color: {fg}; border-radius: 8px; "
-                "padding: 2px 9px; font-weight: bold; font-size: 8pt;".format(
-                    bg="rgba(46, 204, 113, 0.16)" if ok else self.palette.get("surfaceAlt", "#31312E"),
-                    fg=ok_col if ok else muted_col,
-                )
-            )
-            tline.addWidget(lbl_n)
-            tline.addWidget(pill)
-            tline.addStretch()
-            col.addLayout(tline)
-
-            lbl_d = QtWidgets.QLabel(notes_map.get(name, ""))
-            lbl_d.setObjectName("MutedText")
-            lbl_d.setWordWrap(True)
-            col.addWidget(lbl_d)
-            crow.addLayout(col, 1)
-            self.eng_cards_lay.addWidget(card)
-        if hasattr(self, "_eng_cont"):
-            self._eng_cont.updateGeometry()
-            self._eng_cont.adjustSize()
+        builtin.addWidget(lbl_all_d)
+        card = QtWidgets.QFrame()
+        card.setObjectName("Card")
+        inner = QtWidgets.QVBoxLayout(card)
+        inner.setContentsMargins(18, 14, 18, 14)
+        inner.addLayout(self._two_columns([
+            self._status_line("check" if ok else "close", ok_col if ok else muted_col, disp_name,
+                              notes_map.get(name, ""), self._t("eng_ready" if ok else "eng_not_inst"))
+            for name, disp_name, ok in builtin_items]))
+        builtin.addWidget(card)
 
     # ------------------------------------------------------------------
     # PAGE 7: TENTANG (AboutPage.axaml)
     # ------------------------------------------------------------------
     def _build_about_page(self):
-        tab = QtWidgets.QWidget()
-        lay = QtWidgets.QVBoxLayout(tab)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(14)
-        lay.addLayout(self._make_page_header(self._t("about_title")))
+        self.about_page = AboutPage(self)
+        self.stack.addWidget(self.about_page)
 
-        card = QtWidgets.QFrame()
-        card.setObjectName("Card")
-        c_lay = QtWidgets.QVBoxLayout(card)
-        c_lay.setContentsMargins(22, 20, 22, 20)
-        c_lay.setSpacing(12)
+    def use_update_manager(self, manager):
+        """The controller shares its manager; a lone window makes its own."""
+        self._updates = manager
+        manager.checked.connect(self._on_update_checked)
+        if manager.release is not None:
+            self._on_update_checked("available", manager.release["version"])
 
-        hrow = QtWidgets.QHBoxLayout()
-        hrow.setSpacing(16)
-        lg = QtWidgets.QLabel()
-        png_p = get_resource_path(os.path.join("assets", "filee.png"))
-        if os.path.exists(png_p):
-            lg.setPixmap(QPixmap(png_p).scaled(64, 64, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-        hrow.addWidget(lg, 0, Qt.AlignTop)
-
-        tcol = QtWidgets.QVBoxLayout()
-        tcol.setSpacing(4)
-        title_line = QtWidgets.QHBoxLayout()
-        title_line.setSpacing(8)
-        t1 = QtWidgets.QLabel("Filee Classic")
-        t1.setFont(QFont("Segoe UI", 15, QFont.Bold))
-        self._lbl_about_ver = QtWidgets.QLabel("v" + APP_VERSION)
-        self._lbl_about_ver.setStyleSheet(
-            "background-color: {accentSoft}; color: {accent}; border-radius: 8px; "
-            "padding: 2px 9px; font-weight: bold; font-size: 8.5pt;".format(**self.palette)
-        )
-        title_line.addWidget(t1)
-        title_line.addWidget(self._lbl_about_ver, 0, Qt.AlignVCenter)
-        title_line.addStretch()
-        tcol.addLayout(title_line)
-
-        t2 = QtWidgets.QLabel(self._t("about_tagline"))
-        t2.setObjectName("MutedText")
-        t2.setWordWrap(True)
-        tcol.addWidget(t2)
-        hrow.addLayout(tcol, 1)
-        c_lay.addLayout(hrow)
-
-        ref = QtWidgets.QLabel(self._t("about_desc"))
-        ref.setWordWrap(True)
-        c_lay.addWidget(ref)
-
-        update_row = QtWidgets.QHBoxLayout()
-        update_row.setSpacing(10)
-        self.btn_update_check = QtWidgets.QPushButton(self._t("about_update_check"))
-        self.btn_update_check.setCursor(Qt.PointingHandCursor)
-        self.btn_update_check.clicked.connect(self._check_for_updates)
-        update_row.addWidget(self.btn_update_check, 0)
-        self._lbl_update_status = QtWidgets.QLabel("")
-        self._lbl_update_status.setObjectName("MutedText")
-        self._lbl_update_status.setWordWrap(True)
-        update_row.addWidget(self._lbl_update_status, 1)
-        c_lay.addLayout(update_row)
-        lay.addWidget(card)
-
-        card_spec = QtWidgets.QFrame()
-        card_spec.setObjectName("Card")
-        s_lay = QtWidgets.QVBoxLayout(card_spec)
-        s_lay.setContentsMargins(20, 16, 20, 16)
-        s_lay.setSpacing(8)
-        lbl_s = QtWidgets.QLabel(self._t("about_info"))
-        lbl_s.setObjectName("SectionTitle")
-        s_lay.addWidget(lbl_s)
-
-        info_form = QtWidgets.QFormLayout()
-        info_form.setSpacing(6)
-        for k_txt, v_txt in [
-            (self._t("about_target_k"), self._t("about_target_v")),
-            (self._t("about_mode_k"), self._t("about_mode_v")),
-            (self._t("about_feat_k"), self._t("about_feat_v")),
-        ]:
-            v_lbl = QtWidgets.QLabel(v_txt)
-            v_lbl.setWordWrap(True)
-            info_form.addRow(k_txt, v_lbl)
-        s_lay.addLayout(info_form)
-        lay.addWidget(card_spec)
-
-        lay.addStretch()
-        self.stack.addWidget(tab)
+    @property
+    def updates(self):
+        if self._updates is None:
+            self.use_update_manager(UpdateManager(lambda: self.cfg, lambda: self.palette, self))
+        return self._updates
 
     def _check_for_updates(self):
-        if getattr(self, "_update_worker", None) is not None and self._update_worker.isRunning():
-            return
-        repo = str(self.cfg.get("update_github_repo", GITHUB_REPOSITORY) or "").strip()
-        if not repo:
-            repo, accepted = QtWidgets.QInputDialog.getText(
-                self,
-                self._t("about_update_repo_title"),
-                self._t("about_update_repo_prompt"),
-                QtWidgets.QLineEdit.Normal,
-                "",
-            )
-            if not accepted:
-                return
-            repo = str(repo or "").strip()
-            if not repo:
-                QtWidgets.QMessageBox.warning(
-                    self, self._t("about_update_repo_title"), self._t("about_update_error").format("repository kosong")
-                )
-                return
-            if not is_valid_repository(repo):
-                QtWidgets.QMessageBox.warning(
-                    self,
-                    self._t("about_update_repo_title"),
-                    self._t("about_update_error").format("gunakan format pemilik/nama-repo"),
-                )
-                return
-            self.cfg["update_github_repo"] = repo
-            self.settings_saved.emit(dict(self.cfg))
-
         self.btn_update_check.setEnabled(False)
         self.btn_update_check.setText(self._t("about_update_checking"))
         self._lbl_update_status.setText("")
-        self._update_worker = UpdateCheckWorker(repo, self)
-        self._update_worker.completed.connect(self._on_update_check_complete)
-        self._update_worker.failed.connect(self._on_update_check_failed)
-        self._update_worker.start()
+        self.updates.check(manual=True)
 
-    def _finish_update_check(self):
+    def _on_update_checked(self, state, value):
         self.btn_update_check.setEnabled(True)
         self.btn_update_check.setText(self._t("about_update_check"))
-
-    def _on_update_check_complete(self, release):
-        self._finish_update_check()
-        version = release.get("version", "")
-        try:
-            is_newer = compare_versions(version, APP_VERSION) > 0
-        except ValueError:
-            self._on_update_check_failed(self._t("about_update_error").format("versi rilis tidak valid"))
-            return
-        if not is_newer:
-            self._lbl_update_status.setText(self._t("about_update_current"))
-            QtWidgets.QMessageBox.information(self, self._t("about_update_check"), self._t("about_update_current"))
-            return
-        self._lbl_update_status.setText(self._t("about_update_ready").format(version))
-        setup_url = str(release.get("setup_url") or "")
-        if not setup_url:
-            QtWidgets.QMessageBox.information(
-                self,
-                self._t("about_update_available_title"),
-                self._t("about_update_no_asset").format(version),
-            )
-            return
-        box = QtWidgets.QMessageBox(self)
-        box.setWindowTitle(self._t("about_update_available_title"))
-        box.setText(self._t("about_update_available").format(version))
-        download_btn = box.addButton(self._t("about_update_download"), QtWidgets.QMessageBox.AcceptRole)
-        box.addButton(self._t("th_cancel"), QtWidgets.QMessageBox.RejectRole)
-        box.exec_()
-        if box.clickedButton() == download_btn:
-            QtGui.QDesktopServices.openUrl(QtCore.QUrl(setup_url))
-
-    def _on_update_check_failed(self, message):
-        self._finish_update_check()
-        display = self._t("about_update_error").format(message)
-        self._lbl_update_status.setText(display)
-        QtWidgets.QMessageBox.warning(self, self._t("about_update_check"), display)
+        text = {"current": self._t("about_update_current"), "available": self._t("about_update_ready").format(value),
+                "failed": self._t(value or "dl_network")}.get(state)
+        if text is not None:
+            self._lbl_update_status.setText(text)
+        if state == "available":
+            self.btn_nav_update.setText("  " + self._t("nav_update").format(value))
+            self.btn_nav_update.setToolTip(self._t("upd_title").format(value))
+        if state in ("available", "current"):
+            self.btn_nav_update.setVisible(state == "available" and not self._nav_collapsed)
+            for bar in (self.nav_top, self.nav_dock):
+                bar.update_button.setText(self._t("nav_update").format(value))
+                bar.update_button.setVisible(state == "available")
 
     # ------------------------------------------------------------------
     # HELPERS & SAVE
     # ------------------------------------------------------------------
-    def _refresh_reg_btn(self):
-        installed = is_context_menu_installed()
-        if installed:
-            self.btn_reg.setText(self._t("gen_ctx_rm"))
-        else:
-            self.btn_reg.setText(self._t("gen_ctx_add"))
-        if hasattr(self, "chk_ctx_menu"):
-            self.chk_ctx_menu.blockSignals(True)
-            self.chk_ctx_menu.setChecked(installed)
-            self.chk_ctx_menu.blockSignals(False)
-        if hasattr(self, "_lbl_ctx_note"):
-            self._lbl_ctx_note.setText(
-                self._t("gen_ctx_on") if installed else self._t("gen_ctx_off")
-            )
-
-    def _toggle_reg(self):
-        try:
-            if is_context_menu_installed():
-                uninstall_context_menu()
-            else:
-                install_context_menu()
-            self._refresh_reg_btn()
-        except Exception as e:
-            QtWidgets.QMessageBox.warning(self, "Registry", str(e))
-
     def _export_reg(self):
         try:
             in_reg, _ = export_portable_reg_files()
@@ -4330,21 +3744,15 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         except Exception as e:
             QtWidgets.QMessageBox.warning(self, self._t("gen_export_reg"), str(e))
 
-    def _open_filee_connect(self):
-        from .tools_ui import FileeConnectDialog
-        files, _ = QtWidgets.QFileDialog.getOpenFileNames(
-            self, self._t("dlg_qr_pick")
-        )
-        if files:
-            dlg = FileeConnectDialog(files, self)
-            dlg.exec_()
-
-    def _open_preset_editor(self):
-        from .tools_ui import PresetEditorDialog
-        dlg = PresetEditorDialog(preset_actions_for_language(self._lang), self.cfg.get("disabled_actions", []), self)
+    def _arrange_menu(self):
+        from .menu_order import MenuOrderDialog
+        dlg = MenuOrderDialog([(name, sample) for name, _exts, sample in self._tb_profiles],
+                              self.cfg.get("menu_order"), self.cfg.get("disabled_actions"), self._lang,
+                              self.donut_page.current, self)
         if dlg.exec_() == QtWidgets.QDialog.Accepted:
-            self.cfg["disabled_actions"] = dlg.get_disabled_actions()
-            self.settings_saved.emit(dict(self.cfg))
+            self.cfg["menu_order"], self.cfg["disabled_actions"] = dlg.result_settings()
+            self._save_settings(silent=True)
+            self._refresh_toolbar_page()
             self._show_saved_pill()
 
     def _add_excluded_app(self):
@@ -4355,6 +3763,7 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         if nm not in cur:
             self.lst_excluded.addItem(nm)
         self.lst_excluded.setVisible(self.lst_excluded.count() > 0)
+        self._btn_excl_del.setVisible(self.lst_excluded.count() > 0)
         self.ed_excl_app.clear()
         self._save_settings(silent=True)
 
@@ -4363,6 +3772,7 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         if r >= 0:
             self.lst_excluded.takeItem(r)
             self.lst_excluded.setVisible(self.lst_excluded.count() > 0)
+            self._btn_excl_del.setVisible(self.lst_excluded.count() > 0)
             self._save_settings(silent=True)
 
     def _on_custom_hotkey_edited(self, new_hk):
@@ -4378,13 +3788,17 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             app = QtWidgets.QApplication.instance()
             if app is not None:
                 app.quit()
+        elif not self.cfg.get("show_tray_icon", True) and not self.cfg.get("show_floating_badge", False):
+            # Without a tray icon or badge a hidden window could not be reopened.
+            event.ignore()
+            self.showMinimized()
         else:
             event.ignore()
             self.hide()
 
     def _open_data_folder(self):
         os.makedirs(DATA_DIR, exist_ok=True)
-        os.startfile(DATA_DIR)
+        open_path(DATA_DIR)
 
     def _export_settings_json(self):
         p, _ = QtWidgets.QFileDialog.getSaveFileName(self, self._t("dlg_export_title"), os.path.join(DATA_DIR, "filee_settings_backup.json"), "JSON (*.json)")
@@ -4393,7 +3807,7 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         try:
             with open(p, "w", encoding="utf-8") as f:
                 json.dump(self.cfg, f, indent=2, ensure_ascii=False)
-            QtWidgets.QMessageBox.information(self, "Filee Classic", self._t("msg_export_ok") + p)
+            QtWidgets.QMessageBox.information(self, "Dropora", self._t("msg_export_ok") + p)
         except Exception as e:
             QtWidgets.QMessageBox.warning(self, self._t("dlg_export_title"), str(e))
 
@@ -4421,11 +3835,12 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
                     for k in ext_paths:
                         sanitized[k] = self.cfg.get(k, "")
             self.cfg = dict(sanitized)
+            self._sync_widgets_from_cfg()
             self.settings_saved.emit(dict(self.cfg))
             msg = self._t("msg_import_ok")
             if warnings:
                 msg += self._t("msg_import_warn_note").format(len(warnings))
-            QtWidgets.QMessageBox.information(self, "Filee Classic", msg)
+            QtWidgets.QMessageBox.information(self, "Dropora", msg)
         except Exception as e:
             QtWidgets.QMessageBox.warning(self, self._t("dlg_import_title"), str(e))
 
@@ -4437,10 +3852,89 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         if ans == QtWidgets.QMessageBox.Yes:
             from .win7_compat import DEFAULT_CONFIG
             self.cfg = dict(DEFAULT_CONFIG)
+            self._sync_widgets_from_cfg()
             self.settings_saved.emit(dict(self.cfg))
-            QtWidgets.QMessageBox.information(self, "Filee Classic", self._t("msg_reset_ok"))
+            QtWidgets.QMessageBox.information(self, "Dropora", self._t("msg_reset_ok"))
+
+    def _sync_widgets_from_cfg(self):
+        """
+        Show the current settings in every control. The controls are what
+        ``_save_settings`` writes, so stale ones would undo an import or reset.
+        """
+        cfg = self.cfg
+        self._syncing_widgets = True
+        try:
+            for combo, key in ((self.cb_lang, "language"), (self.cb_close_action, "close_action"),
+                               (self.cb_outmode, "output_mode"), (self.cb_trigger, "trigger_modifier"),
+                               (self._cb_mouse1, "drag_mouse_button"), (self._cb_act_pt, "chord_scope"),
+                               (self._cb_face_pt, "chord_open_face"), (self._cb_act_d, "drag_scope"),
+                               (self._cb_face1, "drag_open_face"), (self.cb_donut_style, "donut_style")):
+                index = combo.findData(cfg[key])
+                if index >= 0:
+                    combo.setCurrentIndex(index)
+            self.cb_theme.setCurrentText(cfg["theme_file"])
+            self.cb_mode.setCurrentText(cfg["theme_mode"])
+            for toggle, value in (
+                    (self.chk_show_tray, cfg["show_tray_icon"]), (self.chk_keep_dates, cfg["keep_file_dates"]),
+                    (self.chk_no_history, cfg["no_history"]), (self.chk_reduce_anim, cfg["reduce_animations"]),
+                    (self.chk_ctrl, cfg["ctrl_drag_enabled"] or cfg["ctrl_hold_enabled"]),
+                    (self.chk_late_modifier, cfg["allow_late_modifier"]), (self.chk_flip_wheel, cfg["flip_with_wheel"]),
+                    (self.chk_chord, cfg["key_chord_enabled"]), (self.chk_badge, cfg["show_floating_badge"]),
+                    (self.chk_donut_captions, cfg["donut_show_captions"]), (self.chk_lossless, cfg["preserve_quality"]),
+                    (self.chk_sub444, cfg["jpeg_subsampling_444"]), (self.chk_over, cfg["overwrite_existing"]),
+                    (self.chk_open, cfg["open_folder_after"]), (self.chk_autostart, cfg["auto_start"]),
+                    (self.chk_performance, cfg["performance_mode"]), (self.chk_motion, cfg["ambient_motion"]),
+                    (self.chk_donut_direct, cfg["donut_direct"]), (self.chk_auto_update, cfg["auto_update_check"])):
+                toggle.setChecked(bool(value))
+            for spin, key in ((self.sp_corner_radius, "corner_radius"), (self._sl_soft, "corner_radius"),
+                              (self.sp_history_limit, "history_limit"), (self.sp_hold_ms, "ctrl_hold_ms"),
+                              (self.sp_donut_size, "donut_outer_radius"), (self.sp_donut_hole, "donut_hole_ratio"),
+                              (self.sp_donut_opacity, "donut_slice_opacity"), (self._sl_opacity, "donut_slice_opacity"),
+                              (self.sp_pdf_dpi, "pdf_dpi"), (self.sp_jpg_q, "jpeg_quality"),
+                              (self.sp_crf, "video_crf"), (self._sl_panel, "panel_opacity")):
+                spin.setValue(int(cfg[key]))
+            for edit, key in ((self.ed_outdir, "custom_output_dir"), (self.ed_ffmpeg, "ffmpeg_path"),
+                              (self.ed_ghostscript, "ghostscript_path"), (self.ed_pandoc, "pandoc_path"),
+                              (self.ed_exiftool, "exiftool_path"),
+                              (self.ed_soffice, "soffice_path"), (self.ed_7z, "sevenzip_path"),
+                              (self.ed_rar, "rar_path")):
+                edit.setText(cfg[key])
+            self._custom_dir_wrap.setVisible(cfg["output_mode"] == "custom_folder")
+            self._custom_accent = cfg["custom_accent"]
+            self._progress_ring_style = cfg["progress_ring_style"]
+            self._ui_scale = int(cfg["ui_scale"])
+            self._lbl_scale_val.setText("{0}%".format(self._ui_scale))
+            self._apply_layout(cfg["layout"])
+            self._flip_key = cfg["flip_key"]
+            for name, button in self._drag_mod_btns.items():
+                button.setChecked(name in cfg["drag_modifiers"])
+            index = self._cb_gest1.findData("hold" if cfg["ctrl_hold_enabled"] else "drag")
+            if index >= 0:
+                self._cb_gest1.setCurrentIndex(index)
+            self.ed_drag_hotkey.set_hotkey_text("+".join(cfg["drag_modifiers"]))
+            self.ed_hotkey.set_hotkey_text(cfg["custom_hotkey"])
+            self.lst_excluded.clear()
+            self.lst_excluded.addItems(cfg["excluded_apps"])
+            self._refresh_watch_list()
+            if bool(cfg["nav_collapsed"]) != self._nav_collapsed:
+                self._apply_nav_collapsed_state(cfg["nav_collapsed"], animate=False)
+        finally:
+            self._syncing_widgets = False
+        self._refresh_trigger_pills()
+        self._apply_autostart(cfg["auto_start"])
+        self._toolbar_dirty = True
+
+    def _apply_autostart(self, enabled):
+        """Touch the registry only when the choice really changed."""
+        if self._last_autostart is None:
+            self._last_autostart = is_autostart_enabled()
+        if bool(enabled) != self._last_autostart:
+            set_autostart_enabled(bool(enabled))
+            self._last_autostart = bool(enabled)
 
     def _save_settings(self, silent=False):
+        if self._syncing_widgets:
+            return
         if hasattr(self, "cb_lang"):
             self.cfg["language"] = self.cb_lang.currentData() or "id"
         if hasattr(self, "chk_show_tray"):
@@ -4448,10 +3942,15 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         self.cfg["theme_file"] = self.cb_theme.currentText()
         self.cfg["theme_mode"] = self.cb_mode.currentText()
         self.cfg["custom_accent"] = self._custom_accent
+        self.cfg["performance_mode"] = self.chk_performance.isChecked()
+        self.cfg["ambient_motion"] = self.chk_motion.isChecked()
+        self.cfg["panel_opacity"] = self._sl_panel.value()
         self.cfg["corner_radius"] = self.sp_corner_radius.value()
         self.cfg["progress_ring_style"] = self._progress_ring_style
+        self.cfg["donut_style"] = self.cb_donut_style.currentData() or "auto"
         self.cfg["ui_scale"] = self._ui_scale
         self.cfg["nav_collapsed"] = self._nav_collapsed
+        self.cfg["layout"] = self._layout_choice
         self.cfg["reduce_animations"] = self.chk_reduce_anim.isChecked()
         if hasattr(self, "_drag_mod_btns"):
             self.cfg["drag_modifiers"] = [nm for nm, b in self._drag_mod_btns.items() if b.isChecked()] or ["Ctrl"]
@@ -4488,6 +3987,8 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         self.cfg["donut_hole_ratio"] = self.sp_donut_hole.value()
         self.cfg["donut_slice_opacity"] = self.sp_donut_opacity.value()
         self.cfg["donut_show_captions"] = self.chk_donut_captions.isChecked()
+        self.cfg["donut_direct"] = self.chk_donut_direct.isChecked()
+        self.cfg["auto_update_check"] = self.chk_auto_update.isChecked()
         self.cfg["preserve_quality"] = self.chk_lossless.isChecked()
         self.cfg["pdf_dpi"] = self.sp_pdf_dpi.value()
         self.cfg["jpeg_quality"] = self.sp_jpg_q.value()
@@ -4498,14 +3999,17 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         self.cfg["overwrite_existing"] = self.chk_over.isChecked()
         self.cfg["open_folder_after"] = self.chk_open.isChecked()
         self.cfg["ffmpeg_path"] = self.ed_ffmpeg.text().strip()
+        self.cfg["ghostscript_path"] = self.ed_ghostscript.text().strip()
+        self.cfg["pandoc_path"] = self.ed_pandoc.text().strip()
+        self.cfg["exiftool_path"] = self.ed_exiftool.text().strip()
         self.cfg["soffice_path"] = self.ed_soffice.text().strip()
         self.cfg["sevenzip_path"] = self.ed_7z.text().strip()
         self.cfg["rar_path"] = self.ed_rar.text().strip()
         auto_en = self.chk_autostart.isChecked()
         self.cfg["auto_start"] = auto_en
-        set_autostart_enabled(auto_en)
+        self._apply_autostart(auto_en)
         self._update_shortcut_pill()
         self.settings_saved.emit(dict(self.cfg))
         self._show_saved_pill()
         if not silent:
-            QtWidgets.QMessageBox.information(self, "Filee Classic", self._t("msg_saved_ok"))
+            QtWidgets.QMessageBox.information(self, "Dropora", self._t("msg_saved_ok"))

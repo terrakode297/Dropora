@@ -1,0 +1,103 @@
+{
+  "name": "Pelari Kilat",
+  "label": {
+    "id": [
+      "Pelari Kilat",
+      "Merah melesat, kilat kuning"
+    ],
+    "en": [
+      "Pelari Kilat",
+      "Racing red, yellow bolt"
+    ]
+  },
+  "group": "hero",
+  "order": 25,
+  "motion": {
+    "effect": "speedlines",
+    "transition": "slide"
+  },
+  "dark": {
+    "page": "#1D0508",
+    "surface": "#2E0B10",
+    "surfaceAlt": "#421319",
+    "hover": "#53272C",
+    "border": "#75303A",
+    "accent": "#FFCF33",
+    "text": "#FFF6F0",
+    "textSecondary": "#E2B7B4",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#643E19",
+    "accentFaint": "#472314",
+    "glass": {
+      "panel": "#38171C",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#D0121B",
+          0.06,
+          0.04,
+          0.62,
+          0.55
+        ],
+        [
+          "#FF8A00",
+          0.96,
+          0.1,
+          0.56,
+          0.46
+        ],
+        [
+          "#8A0A1E",
+          0.74,
+          1.02,
+          0.6,
+          0.42
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#FFF0EC",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#FBE2DC",
+    "hover": "#E9CFC9",
+    "border": "#ECBDB2",
+    "accent": "#B8101A",
+    "text": "#330A0D",
+    "textSecondary": "#71433F",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#F4DBDD",
+    "accentFaint": "#FBF1F1",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#FFAC9E",
+          0.06,
+          0.04,
+          0.62,
+          0.6050000000000001
+        ],
+        [
+          "#FFE08F",
+          0.96,
+          0.1,
+          0.56,
+          0.5060000000000001
+        ],
+        [
+          "#FFC6B8",
+          0.74,
+          1.02,
+          0.6,
+          0.462
+        ]
+      ]
+    }
+  }
+}

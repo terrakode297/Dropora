@@ -21,5 +21,9 @@
     "textSecondary": "#4C566A",
     "danger": "#BF616A",
     "success": "#A3BE8C"
+  },
+  "motion": {
+    "effect": "snow",
+    "transition": "fade"
   }
 }

@@ -21,5 +21,9 @@
     "textSecondary": "#6C6F85",
     "danger": "#D20F39",
     "success": "#40A02B"
+  },
+  "motion": {
+    "effect": "none",
+    "transition": "rise"
   }
 }

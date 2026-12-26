@@ -1,0 +1,50 @@
+{
+  "layout": "top",
+  "name": "Gaya GNOME",
+  "label": {
+    "id": [
+      "Gaya GNOME",
+      "Adwaita yang bersih"
+    ],
+    "en": [
+      "Gaya GNOME",
+      "Clean Adwaita"
+    ]
+  },
+  "group": "system",
+  "order": 56,
+  "motion": {
+    "effect": "none",
+    "transition": "rise"
+  },
+  "dark": {
+    "page": "#222226",
+    "surface": "#2E2E32",
+    "surfaceAlt": "#3A3A3F",
+    "hover": "#4C4C50",
+    "border": "#4E4E55",
+    "accent": "#78AEED",
+    "text": "#FFFFFF",
+    "textSecondary": "#C0BFC4",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#414F63",
+    "accentFaint": "#373D48"
+  },
+  "light": {
+    "page": "#FAFAFB",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#F0F0F2",
+    "hover": "#DDDDDF",
+    "border": "#D5D5DA",
+    "accent": "#1C71D8",
+    "text": "#1E1E22",
+    "textSecondary": "#5E5C64",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#DDEAF9",
+    "accentFaint": "#F1F6FD"
+  }
+}

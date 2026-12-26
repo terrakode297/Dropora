@@ -1,0 +1,103 @@
+{
+  "name": "Merah Putih",
+  "label": {
+    "id": [
+      "Merah Putih",
+      "Semangat kemerdekaan"
+    ],
+    "en": [
+      "Merah Putih",
+      "Red and white spirit"
+    ]
+  },
+  "group": "season",
+  "order": 83,
+  "motion": {
+    "effect": "confetti",
+    "transition": "wipe"
+  },
+  "dark": {
+    "page": "#1C0709",
+    "surface": "#2E0F12",
+    "surfaceAlt": "#42181D",
+    "hover": "#532C31",
+    "border": "#74353C",
+    "accent": "#FF6A6A",
+    "text": "#FFF7F6",
+    "textSecondary": "#E0B9B8",
+    "danger": "#FF8E8E",
+    "warning": "#FFC46B",
+    "success": "#6FE0A8",
+    "accentSoft": "#642729",
+    "accentFaint": "#471A1D",
+    "glass": {
+      "panel": "#381B1E",
+      "highlight": "#22FFFFFF",
+      "ambient": [
+        [
+          "#C8102E",
+          0.06,
+          0.04,
+          0.62,
+          0.33
+        ],
+        [
+          "#8E0E20",
+          0.96,
+          0.1,
+          0.56,
+          0.276
+        ],
+        [
+          "#F1EDEB",
+          0.74,
+          1.02,
+          0.6,
+          0.252
+        ]
+      ]
+    }
+  },
+  "light": {
+    "page": "#FBF3F3",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#F7E4E4",
+    "hover": "#E5D1D1",
+    "border": "#E8C1C2",
+    "accent": "#C20D2A",
+    "text": "#2C0C10",
+    "textSecondary": "#6D4548",
+    "danger": "#B3261E",
+    "warning": "#875000",
+    "success": "#0B6B45",
+    "accentSoft": "#F6DBDF",
+    "accentFaint": "#FBF0F2",
+    "glass": {
+      "panel": "#FFFFFF",
+      "highlight": "#A0FFFFFF",
+      "ambient": [
+        [
+          "#FFB3B7",
+          0.06,
+          0.04,
+          0.62,
+          0.6050000000000001
+        ],
+        [
+          "#FFFFFF",
+          0.96,
+          0.1,
+          0.56,
+          0.5060000000000001
+        ],
+        [
+          "#FFD5D3",
+          0.74,
+          1.02,
+          0.6,
+          0.462
+        ]
+      ]
+    }
+  }
+}
