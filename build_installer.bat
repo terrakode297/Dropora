@@ -21,8 +21,8 @@ if not exist "dist\Dropora\LICENSES\python" (
 
 set "ISCC_PATH=C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
 if exist "%ISCC_PATH%" (
-    echo [INFO] Inno Setup 6 found. Compiling Filee_Win7_Setup.iss...
-    "%ISCC_PATH%" "installer\Filee_Win7_Setup.iss"
+    echo [INFO] Inno Setup 6 found. Compiling Dropora_Setup.iss...
+    "%ISCC_PATH%" "installer\Dropora_Setup.iss"
     exit /b %errorlevel%
 )
 

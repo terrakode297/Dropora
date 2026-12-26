@@ -45,7 +45,7 @@ The v1.5.1 application payload excludes Microsoft Visual C++ and Universal CRT r
 
 ## Corresponding source
 
-Before distributing any new binary, publish its matching Filee Classic source and build scripts, and keep the source revision, dependency lock, and binary release aligned. Source for 7-Zip is available from [7-zip.org](https://www.7-zip.org/); Qt 5.15.2, PyMuPDF, PyQt, pdf2docx, and Python package sources are available from their upstream links and package indexes. The `LICENSES/python/` directory carries notices copied from the pinned build environment.
+Before distributing any new binary, publish its matching Dropora source and build scripts, and keep the source revision, dependency lock, and binary release aligned. Source for 7-Zip is available from [7-zip.org](https://www.7-zip.org/); Qt 5.15.2, PyMuPDF, PyQt, pdf2docx, and Python package sources are available from their upstream links and package indexes. The `LICENSES/python/` directory carries notices copied from the pinned build environment.
 
 ## Release note
 

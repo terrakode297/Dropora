@@ -132,7 +132,7 @@ def test_p0_3_storage_and_config(tmp):
         wc.STORAGE_WRITABLE = old_writable
 
     # 7. Installer & build & README checks
-    with open(os.path.join(ROOT, "installer", "Filee_Win7_Setup.iss"), "r", encoding="utf-8") as f:
+    with open(os.path.join(ROOT, "installer", "Dropora_Setup.iss"), "r", encoding="utf-8") as f:
         iss = f.read()
     assert_true("users-modify" not in iss, "Inno Setup no longer grants users-modify on {app}")
     assert_true(iss.count("DelTree(") == 1 and "and DropData then\n    DelTree(" in iss.replace("\r\n", "\n")

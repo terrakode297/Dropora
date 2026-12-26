@@ -1,4 +1,4 @@
-7-Zip Extra Official Binary Bundle for Filee Classic (Windows 7 SP1 x64+)
+7-Zip Extra Official Binary Bundle for Dropora (Windows 7 SP1 x64+)
 Version: 26.06 (2026-11-06)
 Official Source URL: https://github.com/ip7z/7zip/releases/download/26.06/7z2606-extra.7z
 Referenced From: https://www.7-zip.org/download.html

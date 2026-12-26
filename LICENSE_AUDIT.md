@@ -16,7 +16,7 @@
 
 ## Reviewed component groups
 
-- Upstream Filee MIT attribution is kept verbatim in `LICENSES/FILEE-UPSTREAM-MIT.txt`; Filee Classic's combined application terms are stated separately in `LICENSE`.
+- Upstream Filee MIT attribution is kept verbatim in `LICENSES/FILEE-UPSTREAM-MIT.txt`; Dropora's combined application terms are stated separately in `LICENSE`.
 - Direct and transitive Python versions are recorded in `requirements-win7.lock.txt`. `LICENSES/python/` is regenerated from the build environment by `tools/collect_python_licenses.py`.
 - PyQt5, Qt, PyMuPDF, pdf2docx, PyInstaller, Python, and 7-Zip notices are included in the source and the application payload.
 - The final PyInstaller output was checked for duplicate OpenCV FFmpeg binaries and for included license/notice files.

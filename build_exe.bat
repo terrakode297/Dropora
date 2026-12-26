@@ -38,12 +38,12 @@ if errorlevel 1 exit /b 1
 
 echo.
 echo [2/3] Membersihkan folder build sebelumnya...
-if exist "build\Filee_Win7" rmdir /s /q "build\Filee_Win7"
+if exist "build\Dropora" rmdir /s /q "build\Dropora"
 if exist "dist\Dropora" rmdir /s /q "dist\Dropora"
 
 echo.
 echo [3/3] Mengompilasi menjadi folder aplikasi Dropora (--onedir)...
-"%PYTHON%" -m PyInstaller --noconfirm --clean Filee_Win7.spec
+"%PYTHON%" -m PyInstaller --noconfirm --clean Dropora.spec
 
 if errorlevel 1 (
     echo [ERROR] Kompilasi PyInstaller gagal!
