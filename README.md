@@ -30,17 +30,8 @@ Dropora adalah aplikasi Windows untuk pekerjaan PDF, gambar, dokumen, media, dan
 ## Tampilan
 
 <div align="center">
-  <img src="docs/screenshots/dropora-beranda.png" alt="Beranda Dropora dengan area seret file dan enam aksi cepat" width="49%">
-  <img src="docs/screenshots/dropora-tema.png" alt="Galeri tema Dropora dengan pencarian dan kategori" width="49%">
-  <img src="docs/screenshots/dropora-antrean.png" alt="Halaman Antrean Dropora" width="49%">
-  <img src="docs/screenshots/dropora-tentang.png" alt="Halaman Tentang Dropora: versi, kemampuan, dan privasi" width="49%">
-  <img src="docs/screenshots/dropora-menu-donut.png" alt="Menu Donut Dropora: kategori dan isi menu Konversi" width="80%">
-</div>
-
-### Progres proses
-
-<div align="center">
-  <img src="docs/screenshots/dropora-cincin.png" alt="Cincin proses Dropora di tujuh tema: persen berjalan, centang saat berhasil, dan kartu hasil" width="80%">
+  <img src="docs/screenshots/dropora-demo.gif" alt="Demo Dropora: beranda, tema, Menu Donut, antrean batch, dan progres proses" width="88%">
+  <p><em>Beranda · tema · Menu Donut · antrean · progres</em></p>
 </div>
 
 ## Unduh
