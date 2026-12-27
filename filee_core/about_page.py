@@ -157,16 +157,17 @@ class AboutPage(QtWidgets.QWidget):
             self._t("upd_auto"), bool(window.cfg.get("auto_update_check", True)), self._t("upd_auto_sub"),
             on_toggle=lambda _value: window._save_settings(silent=True))
         box.addLayout(toggle)
-        row = QtWidgets.QHBoxLayout()
-        row.setSpacing(12)
+        actions = QtWidgets.QVBoxLayout()
+        actions.setSpacing(8)
         window.btn_update_check = QtWidgets.QPushButton(self._t("about_update_check"))
         window.btn_update_check.setCursor(Qt.PointingHandCursor)
         window.btn_update_check.clicked.connect(window._check_for_updates)
         window._lbl_update_status = self._text("", True)
-        row.addWidget(window.btn_update_check)
-        row.addWidget(window._lbl_update_status, 1)
-        row.addWidget(self._button(self._t("about_news"), "zap", lambda: self._show("about_news", "CHANGELOG.md")))
-        box.addLayout(row)
+        actions.addWidget(window.btn_update_check)
+        actions.addWidget(self._button(
+            self._t("about_news"), "zap", lambda: self._show("about_news", "CHANGELOG.md")))
+        box.addLayout(actions)
+        box.addWidget(window._lbl_update_status)
 
     def _features(self):
         grid = QtWidgets.QGridLayout()

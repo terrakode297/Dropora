@@ -535,7 +535,7 @@ class DonutCapsuleTests(unittest.TestCase):
                         shown = ds.ink(tokens.mix(palette["onAccent"], color, hover), *fills).name()
                         for fill in fills:
                             self.assertGreaterEqual(wc.contrast_ratio(shown, fill), least, (theme[0], mode, hover))
-        labels = ("Anotasi", "Tanda Air", "Potong", "Edit", "Sensor", "Perbesar 2x", "Perbesar 4x", "Ukuran 50%",
+        labels = ("Tandai", "Tanda Air", "Potong", "Edit", "Sensor", "Zoom 2x", "Zoom 4x", "Ukuran 50%",
                   "Hitam Putih", "Hapus Latar", "Latar Putih", "Tutup Data")
         for name, look in ds.LOOKS.items():
             for count in range(2, 13):

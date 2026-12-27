@@ -1019,6 +1019,10 @@ UI_EN.update({
     "Pilih...": "Browse...",
 })
 
+UI_EN.update({"Tandai": "Mark", "Tanda Air": "Stamp", "Hitam Putih": "Gray",
+              "Kompres": "Compress", "Kunci PDF": "Lock PDF", "PDF ke MD": "PDF to MD",
+              "MD": "MD", "Susun": "Stack"})
+
 
 def ui_text(text, lang="id"):
     """Translate exact UI copy while preserving technical/user supplied text."""

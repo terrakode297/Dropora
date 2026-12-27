@@ -99,8 +99,12 @@ if errorlevel 1 exit /b 1
 call build_installer.bat
 if errorlevel 1 exit /b 1
 
-echo [5/5] Membuat checksum SHA-256 rilis di dist\SHA256SUMS.txt...
-powershell -NoProfile -Command "$f1 = Get-FileHash 'dist\Dropora_Setup.exe' -Algorithm SHA256; $f2 = Get-FileHash 'dist\Dropora\Dropora.exe' -Algorithm SHA256; @(\"$($f1.Hash.ToLower())  Dropora_Setup.exe\", \"$($f2.Hash.ToLower())  Dropora\Dropora.exe\") | Set-Content -Encoding UTF8 'dist\SHA256SUMS.txt'"
+echo [5/5] Membuat paket portable dan checksum SHA-256...
+type nul > "dist\Dropora\portable.flag"
+powershell -NoProfile -Command "Compress-Archive -Path 'dist\Dropora\*' -DestinationPath 'dist\Dropora_Portable_v1.5.1.zip' -Force"
+if errorlevel 1 exit /b 1
+".venv_win7\Scripts\python.exe" tools\write_release_checksums.py
+if errorlevel 1 exit /b 1
 echo.
 echo [OK] Build bersih Windows 7 selesai! Cek dist\Dropora_Setup.exe dan dist\SHA256SUMS.txt.
 echo      Uji 1x pada PC/VM Windows 7 SP1 x64 asli sebelum publikasi rilis.

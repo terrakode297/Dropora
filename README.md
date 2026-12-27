@@ -5,14 +5,14 @@
   <p>Konversi, edit, kompres, dan kelola file dari satu aplikasi.</p>
 
   <p>
-    <a href="https://github.com/terrakode297/Filee-Classic/releases/latest"><img src="https://img.shields.io/github/v/release/terrakode297/Filee-Classic?label=Rilis" alt="Rilis terbaru"></a>
+    <a href="https://github.com/terrakode297/Dropora/releases/latest"><img src="https://img.shields.io/github/v/release/terrakode297/Dropora?label=Rilis" alt="Rilis terbaru"></a>
     <img src="https://img.shields.io/badge/Windows-7%20SP1%20%7C%2010%20%7C%2011-2563eb" alt="Windows 7 SP1, Windows 10, dan Windows 11">
     <img src="https://img.shields.io/badge/Arsitektur-64--bit-64748b" alt="64 bit">
     <a href="LICENSE"><img src="https://img.shields.io/badge/Lisensi-AGPL--3.0-blue" alt="Lisensi AGPL 3.0"></a>
   </p>
 
   <p>
-    <a href="https://github.com/terrakode297/Filee-Classic/releases/latest">Unduh versi terbaru</a>
+    <a href="https://github.com/terrakode297/Dropora/releases/latest">Unduh versi terbaru</a>
     · <a href="#fitur">Fitur</a>
     · <a href="#instalasi">Instalasi</a>
     · <a href="#kompatibilitas">Kompatibilitas</a>
@@ -47,9 +47,9 @@ Dropora adalah aplikasi Windows untuk pekerjaan PDF, gambar, dokumen, media, dan
 
 | Paket | Untuk | Unduhan |
 | --- | --- | --- |
-| **Installer** | Instalasi Windows biasa dan pembaruan versi | [Dropora_Setup.exe](https://github.com/terrakode297/Filee-Classic/releases/latest/download/Dropora_Setup.exe) |
-| **Portable** | Jalankan dari folder atau USB tanpa instalasi | [Dropora_Portable_v1.5.1.zip](https://github.com/terrakode297/Filee-Classic/releases/latest/download/Dropora_Portable_v1.5.1.zip) |
-| **Checksum** | Verifikasi file unduhan | [SHA256SUMS.txt](https://github.com/terrakode297/Filee-Classic/releases/latest/download/SHA256SUMS.txt) |
+| **Installer** | Instalasi Windows biasa dan pembaruan versi | [Dropora_Setup.exe](https://github.com/terrakode297/Dropora/releases/latest/download/Dropora_Setup.exe) |
+| **Portable** | Jalankan dari folder atau USB tanpa instalasi | [Dropora_Portable_v1.5.1.zip](https://github.com/terrakode297/Dropora/releases/latest/download/Dropora_Portable_v1.5.1.zip) |
+| **Checksum** | Verifikasi file unduhan | [SHA256SUMS.txt](https://github.com/terrakode297/Dropora/releases/latest/download/SHA256SUMS.txt) |
 
 Installer dapat dipakai untuk memperbarui instalasi yang ada tanpa uninstall. Pengaturan pengguna tetap tersimpan.
 
@@ -99,7 +99,7 @@ Palet sendiri dapat ditaruh sebagai `theme.json` di folder pengaturan, dengan fo
 
 ## Instalasi
 
-1. Unduh **Dropora_Setup.exe** dari bagian [Rilis](https://github.com/terrakode297/Filee-Classic/releases/latest).
+1. Unduh **Dropora_Setup.exe** dari bagian [Rilis](https://github.com/terrakode297/Dropora/releases/latest).
 2. Jalankan installer dan ikuti petunjuknya.
 3. Untuk versi portable, ekstrak ZIP lalu jalankan `Dropora.exe`.
 

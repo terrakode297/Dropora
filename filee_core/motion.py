@@ -216,12 +216,16 @@ class Scene(object):
         glyphs = "01<>/{}[]#$%&*+=:;?FILE"
         for x, y, size, phase in self.items:
             head = ((y + t * 0.09 * (0.5 + size)) % 1.5) * h
+            cx = x * w
+            tail = 12 + size * 18
+            p.setPen(self.color(self.accent, 0.14, 0.8))
+            p.drawLine(QPointF(cx, head - tail), QPointF(cx, head))
             for step in range(12):
                 cy = head - step * 16
                 if 0 < cy < h + 16:
                     index = int(phase * 97 + step * 7 + t * 3 * (step == 0)) % len(glyphs)
                     p.setPen(self.color(self.accent, 0.55, 1 - step / 13.0))
-                    p.drawText(QPointF(x * w, cy), glyphs[index])
+                    p.drawText(QPointF(cx, cy), glyphs[index])
 
     # --- graphic patterns ---------------------------------------------------------
     def _grid(self, p, w, h, t):

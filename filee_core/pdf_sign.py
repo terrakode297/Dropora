@@ -8,7 +8,7 @@ import io
 import os
 
 import fitz
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 from PyQt5 import QtCore, QtGui, QtWidgets
 from PyQt5.QtCore import Qt
 
@@ -67,7 +67,49 @@ def signature_from_text(text, family, ink):
     painter.setPen(QtGui.QColor(ink))
     painter.drawText(-bounds.left(), -bounds.top(), text)
     painter.end()
-    return _trim(_to_pil(picture))
+    signature = _trim(_to_pil(picture))
+    if signature is not None:
+        return signature
+
+    # Qt's offscreen/font backend can report a family yet render a blank image.
+    # Fall back to Pillow so typed signatures remain usable in that case.
+    font_names = {
+        "Segoe Script": "segoesc.ttf",
+        "Brush Script MT": "BRUSHSCI.TTF",
+        "Lucida Handwriting": "LHANDW.TTF",
+        "Comic Sans MS": "comic.ttf",
+    }
+    candidates = [font_names.get(family, "")]
+    if family:
+        candidates.append(family)
+    fonts_dir = os.path.join(os.environ.get("WINDIR", r"C:\\Windows"), "Fonts")
+    for candidate in candidates:
+        if not candidate:
+            continue
+        try:
+            font = ImageFont.truetype(os.path.join(fonts_dir, candidate), 180)
+            break
+        except (OSError, IOError):
+            try:
+                font = ImageFont.truetype(candidate, 180)
+                break
+            except (OSError, IOError):
+                font = None
+    else:
+        font = None
+    if font is None:
+        font = ImageFont.load_default()
+        scale = 8
+    else:
+        scale = 1
+    left, top, right, bottom = font.getbbox(text)
+    fallback = Image.new("RGBA", (max(1, right - left) + 24, max(1, bottom - top) + 24), (0, 0, 0, 0))
+    ImageDraw.Draw(fallback).text((12 - left, 12 - top), text, font=font, fill=ink)
+    if scale > 1:
+        size = (fallback.width * scale, fallback.height * scale)
+        resampling = getattr(Image, "Resampling", Image).LANCZOS
+        fallback = fallback.resize(size, resampling)
+    return _trim(fallback)
 
 
 def sign_pdf(source, signature, place, pages, cfg):

@@ -13,7 +13,7 @@ from .downloads import DownloadError, open_url
 
 
 APP_VERSION = "1.5.1"
-GITHUB_REPOSITORY = "terrakode297/Filee-Classic"
+GITHUB_REPOSITORY = "terrakode297/Dropora"
 SETUP_ASSET_NAMES = ("Dropora_Setup.exe",)
 
 

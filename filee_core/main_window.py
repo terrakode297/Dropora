@@ -999,6 +999,7 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         self._layout_cards = {}
         self._layout_choice = "auto"
         self._engine_rows = []
+        self._engine_button_rows = []
         self._preview_todo = []
         self._preview_timer = QtCore.QTimer(self)
         self._preview_timer.timeout.connect(self._draw_next_previews)
@@ -1289,9 +1290,15 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             wide = self.stack.width() >= 680
             for row in self._engine_rows:
                 row.setDirection(self._engine_direction())
+            for row in self._engine_button_rows:
+                row.setDirection(self._engine_direction())
             self._layout_row.setDirection(QtWidgets.QBoxLayout.LeftToRight if self.stack.width() >= 700
                                           else QtWidgets.QBoxLayout.TopToBottom)
-            for columns in (self._trigger_columns, self._donut_look_columns, self._accent_columns):
+            # The trigger page's two cards need about 850 px combined.
+            self._trigger_columns.setDirection(
+                QtWidgets.QBoxLayout.LeftToRight if self.stack.width() >= 900
+                else QtWidgets.QBoxLayout.TopToBottom)
+            for columns in (self._donut_look_columns, self._accent_columns):
                 columns.setDirection(QtWidgets.QBoxLayout.LeftToRight if wide else QtWidgets.QBoxLayout.TopToBottom)
             self._layout_tiles(6 if self.stack.width() >= 1200 else 3)
         return super(MainDashboardWindow, self).eventFilter(watched, event)
@@ -2008,6 +2015,7 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
         lbl_dp = QtWidgets.QLabel(DATA_DIR)
         lbl_dp.setFont(QFont("Segoe UI", 9.5, QFont.Bold))
         lbl_dp.setWordWrap(True)
+        lbl_dp.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
         lbl_dd = QtWidgets.QLabel(self._t("gen_folder_sub"))
         lbl_dd.setObjectName("MutedText")
         lbl_dd.setWordWrap(True)
@@ -3594,6 +3602,7 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
                 w.deleteLater()
         pc, extra, builtin = self._engine_boxes
         self._engine_rows = []
+        self._engine_button_rows = []
 
         ok_col = self.palette.get("success", "#2ECC71")
         muted_col = self.palette.get("textSecondary", "#AEACA4")
@@ -3645,6 +3654,8 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             tline.setSpacing(8)
             lbl_n = QtWidgets.QLabel(disp_name)
             lbl_n.setFont(QFont("Segoe UI", 10, QFont.Bold))
+            lbl_n.setWordWrap(True)
+            lbl_n.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
             pill = QtWidgets.QLabel(self._t("eng_ready") if ok else self._t("eng_not_inst"))
             pill.setStyleSheet(
                 "background-color: {bg}; color: {fg}; border-radius: 8px; "
@@ -3671,8 +3682,9 @@ class MainDashboardWindow(QtWidgets.QMainWindow):
             btn_pick.setAutoDefault(False)
             btn_pick.setCursor(Qt.PointingHandCursor)
             btn_pick.clicked.connect(lambda _c=False, e=ed_w, f=ffilt: self._pick_engine_exe(e, f))
-            buttons = QtWidgets.QHBoxLayout()
+            buttons = QtWidgets.QBoxLayout(self._engine_direction())
             buttons.setSpacing(8)
+            self._engine_button_rows.append(buttons)
             buttons.addWidget(btn_pick)
             self._add_engine_setup(name, ok, col, buttons)
             buttons.addStretch()

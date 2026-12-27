@@ -2,6 +2,9 @@
 
 ## 1.5.1
 
+- Perbaikan layout kecil pada Tentang, Pengaturan, Mesin, dan Menu Donut.
+- Animasi tema Terminal tetap terlihat; tanda tangan PDF teks punya fallback render.
+- Pemeriksa pembaruan dan tautan unduh kini menunjuk repo Dropora.
 - **Halaman Menu Donut baru.** Pilih jenis file, lihat menunya langsung, lalu nyalakan atau matikan aksi dalam satu daftar.
 - **Semua halaman ditata ulang.** Umum, Pemicu, Tema, dan Mesin dibagi per bagian, jadi tidak perlu menggulir jauh. Antrean dan Folder Pantau juga lebih ringkas.
 - **Perbaikan penting:** aplikasi gagal terbuka kalau ada folder pantau.

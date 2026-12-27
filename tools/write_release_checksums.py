@@ -6,6 +6,7 @@ import hashlib
 
 FILES = (
     ("dist/Dropora_Setup.exe", "Dropora_Setup.exe"),
+    ("dist/Dropora_Portable_v1.5.1.zip", "Dropora_Portable_v1.5.1.zip"),
     ("dist/Dropora/Dropora.exe", "Dropora.exe"),
 )
 
